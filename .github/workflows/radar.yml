@@ -16,11 +16,12 @@ concurrency:
 
 permissions:
   contents: read
+  actions: write   # щоб запуск міг сам стартувати наступний
 
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
 
@@ -45,7 +46,18 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           MIN_SCORE: ${{ vars.MIN_SCORE || '7' }}
           CHECK: ${{ inputs.check && '1' || '' }}
-        run: python -m radar.main
+          LOOP_MIN: ${{ vars.LOOP_MIN || '60' }}
+        run: |
+          # Перевірка режиму: один прохід. Звичайний режим: прохід кожні 10 хв протягом LOOP_MIN хв.
+          if [ -n "$CHECK" ]; then python -m radar.main; exit; fi
+          end=$((SECONDS + LOOP_MIN*60))
+          while true; do
+            start=$SECONDS
+            python -m radar.main || echo "прохід завершився з помилкою, продовжую"
+            next=$((start + 600))
+            [ $next -ge $((end - 60)) ] && break
+            sleep $((next - SECONDS > 0 ? next - SECONDS : 0))
+          done
 
       - name: Upload check card
         if: ${{ inputs.check }}
@@ -60,3 +72,9 @@ jobs:
         with:
           path: state
           key: radar-state-${{ github.run_id }}
+
+      - name: Start next round
+        if: always() && !inputs.check && !cancelled()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run radar.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
