@@ -42,7 +42,12 @@ def ago(ts):
 
 def caption_for(res, cl):
     n = len(cl["sources"])
-    check = "✅ підтверджено: " + str(n) + " джерела" if n >= 2 else "⚠️ поки 1 джерело, перевір перед постом"
+    if n >= 2 and cl["trusted"]:
+        check = f"✅ підтверджено: {n} джерела"
+    elif n >= 2:
+        check = f"🟡 {n} джерела, але невідомі сайти, перевір"
+    else:
+        check = "⚠️ поки 1 джерело, перевір перед постом"
     imp = int(res.get("importance", 0))
     fire = "🚨" if imp >= 9 else "🔴" if imp >= 8 else "🟠"
     wg = ai.clean_text(res.get("post_wg"), 240)
@@ -76,9 +81,9 @@ def run_check():
     rel = [i for i in items if cluster.relevant(i)]
     print(f"=== свіжих: {len(items)}, релевантних: {len(rel)} ===")
     clusters = cluster.build_clusters(rel)
-    clusters.sort(key=lambda c: (len(c["sources"]), c["first_ts"]), reverse=True)
+    clusters.sort(key=lambda c: (len(c["trusted"]), len(c["sources"]), c["first_ts"]), reverse=True)
     for cl in clusters[:15]:
-        print(f"  [{len(cl['sources'])} джер.] {cl['items'][0]['title'][:110]}  <- {', '.join(cl['sources'][:4])}")
+        print(f"  [{len(cl['sources'])} джер., {len(cl['trusted'])} відомих] {cl['items'][0]['title'][:110]}  <- {', '.join(cl['sources'][:4])}")
     os.makedirs("check", exist_ok=True)
     top = clusters[0]["items"][0]["title"] if clusters else "Radar Check Card"
     image.render_news("check/news_card.png", text=top, place="check", sources="radar test", handle=config.HANDLE)
@@ -145,7 +150,7 @@ def run():
         if s.get("n", 0) >= 2:
             continue
         for cl in clusters:
-            if cluster.matches_text(cl, s["title"]) and len(cl["sources"]) >= 2:
+            if cluster.matches_text(cl, s["title"]) and len(cl["sources"]) >= 2 and cl["trusted"]:
                 s["n"] = len(cl["sources"])
                 msg = "✅ Підтверджено другим джерелом: " + ", ".join(e(x) for x in cl["sources"][:4])
                 if not config.DRY_RUN:
@@ -161,7 +166,7 @@ def run():
         if any(cluster.matches_text(cl, s["title"]) for s in st["sent"]):
             continue
         cand.append(cl)
-    cand.sort(key=lambda c: (len(c["sources"]), c["first_ts"]), reverse=True)
+    cand.sort(key=lambda c: (len(c["trusted"]), len(c["sources"]), c["first_ts"]), reverse=True)
     cand = cand[: config.MAX_AI_CANDIDATES]
     print(f"[cluster] candidates: {len(cand)}")
 

@@ -29,9 +29,24 @@ def numbers(text):
     return {n.replace(",", "") for n in re.findall(r"\d[\d,.]*\d|\d", text) if len(n) >= 2}
 
 
+def _latin_share(text):
+    letters = [c for c in text if c.isalpha()]
+    return sum(c.isascii() for c in letters) / len(letters) if letters else 0
+
+
 def relevant(item):
-    t = (item["title"] + " " + item.get("summary", "")).lower()
+    title = item["title"]
+    if _latin_share(title) < 0.85:          # не англійською
+        return False
+    t = (title + " " + item.get("summary", "")).lower()
+    if any(b in title.lower() for b in config.BLOCK):
+        return False
     return any(k in t for k in config.KEYWORDS)
+
+
+def trusted(src):
+    s = src.lower()
+    return any(t in s for t in config.TRUSTED)
 
 
 def similar(a, b):
@@ -70,6 +85,7 @@ def build_clusters(items):
             clusters.append({"items": [it]})
     for cl in clusters:
         cl["sources"] = sorted({source_key(i["source"]) for i in cl["items"]})
+        cl["trusted"] = [x for x in cl["sources"] if trusted(x)]
         cl["first_ts"] = min(i["ts"] for i in cl["items"])
     return clusters
 

@@ -63,3 +63,21 @@ KEYWORDS = [
     "stock", "s&p", "nasdaq", "dow", "blackrock", "microstrategy", "strategy", "saylor",
     "bankrupt", "default", "war", "ceasefire", "china", "iran", "russia", "opec",
 ]
+
+# Відомі незалежні джерела. ✅ ставиться лише якщо серед 2+ джерел є хоча б одне з цього списку.
+TRUSTED = [
+    "reuters", "bloomberg", "associated press", "ap news", "cnbc", "wall street journal", "wsj",
+    "financial times", "marketwatch", "barron", "yahoo finance", "fortune", "forbes", "axios",
+    "politico", "bbc", "guardian", "new york times", "washington post", "nikkei", "the economist",
+    "coindesk", "cointelegraph", "block", "decrypt", "bitcoin magazine", "watcherguru", "cryptoslate",
+    "defiant", "dl news", "blockworks", "the big whale", "kitco", "investing.com", "fxstreet",
+    "business insider", "cnn", "fox business", "abc news", "nbc news", "cbs news", "al jazeera",
+]
+
+# Шаблони сміття: прогнози, "чи варто купувати", поради, промо
+BLOCK = [
+    "prediction", "price target", "odds", "right time to buy", "should you", "how to", "can btc reach",
+    "could reach", "could hit", "will reach", "magic beans", "best crypto", "top crypto", "presale",
+    "sponsored", "press release", "price analysis", "technical analysis", "here's why", "here is why",
+    "what to expect", "explained", "guide", "review", "giveaway", "lakh", "₹",
+]
