@@ -81,7 +81,7 @@ def run_check():
     rel = [i for i in items if cluster.relevant(i)]
     print(f"=== свіжих: {len(items)}, релевантних: {len(rel)} ===")
     clusters = cluster.build_clusters(rel)
-    clusters.sort(key=lambda c: (len(c["trusted"]), len(c["sources"]), c["first_ts"]), reverse=True)
+    clusters.sort(key=lambda c: (2 * len(c["trusted"]) + len(c["sources"]), c["first_ts"]), reverse=True)
     for cl in clusters[:15]:
         print(f"  [{len(cl['sources'])} джер., {len(cl['trusted'])} відомих] {cl['items'][0]['title'][:110]}  <- {', '.join(cl['sources'][:4])}")
     os.makedirs("check", exist_ok=True)
@@ -166,7 +166,7 @@ def run():
         if any(cluster.matches_text(cl, s["title"]) for s in st["sent"]):
             continue
         cand.append(cl)
-    cand.sort(key=lambda c: (len(c["trusted"]), len(c["sources"]), c["first_ts"]), reverse=True)
+    cand.sort(key=lambda c: (2 * len(c["trusted"]) + len(c["sources"]), c["first_ts"]), reverse=True)
     cand = cand[: config.MAX_AI_CANDIDATES]
     print(f"[cluster] candidates: {len(cand)}")
 

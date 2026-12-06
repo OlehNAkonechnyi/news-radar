@@ -20,7 +20,7 @@ IMAGE_STYLE = os.environ.get("IMAGE_STYLE", "news")
 MAX_AGE_MIN = int(os.environ.get("MAX_AGE_MIN", "90"))        # новини старші за це ігноруються
 MIN_SCORE = int(os.environ.get("MIN_SCORE", "7"))              # поріг важливості 1–10
 MAX_SEND_PER_RUN = int(os.environ.get("MAX_SEND_PER_RUN", "4"))
-MAX_AI_CANDIDATES = 10                                         # скільки сюжетів за раз оцінює Gemini
+MAX_AI_CANDIDATES = 15                                         # скільки сюжетів за раз оцінює Gemini
 DRY_RUN = os.environ.get("DRY_RUN", "") == "1"                 # 1 = нічого не слати, лише лог
 CHECK = os.environ.get("CHECK", "") in ("1", "true")          # перевірка джерел і картинки без ключів
 
@@ -79,5 +79,6 @@ BLOCK = [
     "prediction", "price target", "odds", "right time to buy", "should you", "how to", "can btc reach",
     "could reach", "could hit", "will reach", "magic beans", "best crypto", "top crypto", "presale",
     "sponsored", "press release", "price analysis", "technical analysis", "here's why", "here is why",
-    "what to expect", "explained", "guide", "review", "giveaway", "lakh", "₹",
+    "what to expect", "explained", "guide", "review", "giveaway", "lakh", "₹", "opinion |", "opinion:",
+    "my wife", "my husband", "steps,", "setup:",
 ]
