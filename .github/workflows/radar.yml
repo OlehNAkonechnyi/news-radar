@@ -52,7 +52,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: check-card
-          path: check/sample_card.png
+          path: check/*.png
 
       - name: Save state
         if: always() && !inputs.check && hashFiles('state/state.json') != ''
