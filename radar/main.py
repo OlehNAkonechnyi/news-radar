@@ -5,7 +5,7 @@ import os
 import sys
 import time
 
-from . import ai, cluster, config, image, sources, telegram
+from . import ai, cluster, config, image, market, sources, telegram
 
 STATE = os.path.join("state", "state.json")
 KEEP_SEEN_H = 48      # скільки пам'ятати переглянуті новини
@@ -208,7 +208,27 @@ def run():
                 n = it["source"].replace("TG @", "")
                 if n not in src_names and n != "Google News":
                     src_names.append(n)
-            if config.IMAGE_STYLE == "news":
+            if config.IMAGE_STYLE == "wg":
+                card = r.get("card") or {}
+                value, change, label = card.get("value", ""), "", card.get("value_label", "")
+                mood = card.get("mood", "neutral")
+                series = None
+                m = market.coin_24h(card.get("coin", ""))
+                if m:
+                    series, price, ch = m
+                    change = f"{ch:+.1f}%"
+                    if not value:
+                        value, label = market.fmt_price(price), f"{card.get('subject', '')} price, last 24h"
+                    if mood == "neutral":
+                        mood = "up" if ch >= 0 else "down"
+                image.render_wg(png, subject=card.get("subject") or r.get("place") or "Markets",
+                                value=value, label=label, change=change if m and value.startswith("$") else "",
+                                side_value=card.get("side_value", ""), side_label=card.get("side_label", ""),
+                                mood=mood, series=series,
+                                headline=ai.clean_text(r.get("post_wg"), 240).replace("JUST IN: ", "").replace("BREAKING: ", ""),
+                                sources=", ".join(src_names[:3]), handle=config.HANDLE,
+                                tag="BREAKING" if imp >= 10 else "JUST IN")
+            elif config.IMAGE_STYLE == "news":
                 image.render_news(png, text=ai.clean_text(r.get("post_wg"), 240),
                                   label="BREAKING" if imp >= 10 else "JUST IN",
                                   place=r.get("place") or "", sources=", ".join(src_names[:3]),

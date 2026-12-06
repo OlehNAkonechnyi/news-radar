@@ -26,6 +26,14 @@ For EACH cluster return an object. Rules:
 - stats: up to 3 objects {{"value": "...", "label": "..."}} ONLY with numbers that literally appear in the cluster text
   (value max 9 chars like "$115M", "-8.4%", "$47,000"; label max 4 words). Empty list if none.
 - takeaway: max 9 words, a dry one-line conclusion for the bottom of the card, no question.
+- card: data for an infographic card in the Watcher Guru style. Object with:
+  subject (1-3 words, e.g. "Bitcoin", "Federal Reserve", "Crypto Market", "Gold"),
+  value (the single most striking number from the text, compact: "$191M", "$47,000", "-12%", "3.75%"; "" if none),
+  value_label (what the value is, max 6 words), side_value (second number from the text or ""),
+  side_label (max 4 words), mood ("up" if good for prices/holders, "down" if losses/hack/liquidations/falls, else "neutral"),
+  coin (CoinGecko id if the story is mainly about one coin's price: "bitcoin", "ethereum", "solana", "ripple",
+  "binancecoin", "dogecoin", "cardano"; else "").
+  Numbers must literally come from the cluster text.
 - place: short tag shown next to "JUST IN" on the card: country or market, e.g. "United States", "Crypto market", "Binance", "Global markets", max 20 chars.
 
 HARD RULES for every text: use only facts present in the cluster text, never invent numbers, names or dates.
@@ -34,7 +42,7 @@ If the cluster text is too vague to write a factual post, give importance <= 4.
 If several clusters describe the SAME story (same event, same statement), keep only the best one and give the others importance 1.
 
 Return JSON: {{"items": [{{"id": <cluster id>, "importance": int, "category": str, "post_wg": str,
-"post_human": str, "headline": str, "subline": str, "stats": [], "takeaway": str, "place": str}}]}}
+"post_human": str, "headline": str, "subline": str, "stats": [], "takeaway": str, "place": str, "card": {{}}}}]}}
 
 CLUSTERS:
 {clusters}

@@ -194,3 +194,110 @@ def render_news(path, *, text, label="JUST IN", place="", sources="", handle="@L
     d.text((R - d.textlength(handle, font=hf), H - 138), handle, font=hf, fill=WHITE)
     img.save(path, "PNG", optimize=True)
     return path
+
+
+# ---------------- Картка-інфографіка в дусі Watcher Guru: світле тло, велике число, графік ----------------
+CREAM = (248, 246, 240)
+INK = (24, 24, 28)
+MUTED = (120, 118, 112)
+GRID = (226, 223, 214)
+UP = (22, 163, 94)
+DOWN = (226, 54, 72)
+BRAND = (22, 163, 94)
+
+
+def _fit(d, text, name, size, max_w, min_size=28):
+    f = font(name, size)
+    while d.textlength(text, font=f) > max_w and size > min_size:
+        size -= 4
+        f = font(name, size)
+    return f
+
+
+def _chart(d, box, series, color):
+    x0, y0, x1, y1 = box
+    for i in range(5):  # сітка
+        y = y0 + (y1 - y0) * i / 4
+        d.line([(x0, y), (x1, y)], fill=GRID, width=2)
+    lo, hi = min(series), max(series)
+    span = (hi - lo) or 1
+    pts = [(x0 + (x1 - x0) * i / (len(series) - 1), y1 - (v - lo) / span * (y1 - y0) * 0.9 - (y1 - y0) * 0.05)
+           for i, v in enumerate(series)]
+    fill = tuple(int(c + (255 - c) * 0.82) for c in color)
+    d.polygon(pts + [(x1, y1), (x0, y1)], fill=fill)
+    d.line(pts, fill=color, width=6, joint="curve")
+    lx, ly = pts[-1]
+    d.ellipse([lx - 11, ly - 11, lx + 11, ly + 11], fill=color, outline=CREAM, width=4)
+
+
+def render_wg(path, *, subject, value="", label="", change="", side_value="", side_label="", mood="neutral",
+              series=None, headline="", sources="", handle="@Ltes8194", tag="JUST IN"):
+    import re as _re
+    headline = _re.sub(r"[\U0001F1E6-\U0001F1FF]{2}\s*", "", headline or "")
+    headline = _re.sub(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]\s*", "", headline)
+    img = Image.new("RGB", (W, H), CREAM)
+    d = ImageDraw.Draw(img)
+    color = UP if mood == "up" else DOWN if mood == "down" else INK
+    L, R, T = 90, W - 90, 80
+
+    # шапка: тема + тег, праворуч підпис-«логотип»
+    sf = font("Bold", 46)
+    subj = (subject or "Markets")[:34]
+    d.text((L, T), subj, font=sf, fill=INK)
+    d.text((L + d.textlength(subj, font=sf) + 22, T + 12), tag, font=font("SemiBold", 30),
+           fill=DOWN if tag == "BREAKING" else MUTED)
+    hf = font("Bold", 32)
+    hw = d.textlength(handle, font=hf)
+    d.ellipse([R - hw - 52, T + 6, R - hw - 16, T + 42], fill=BRAND)
+    d.text((R - hw, T + 4), handle, font=hf, fill=INK)
+
+    top = T + 90
+    if value:
+        vf = _fit(d, value, "ExtraBold", 150, (R - L) * 0.62)
+        d.text((L - 6, top - 10), value, font=vf, fill=color)
+        if change:
+            cx = L + d.textlength(value, font=vf) + 24
+            d.text((cx, top + 18), change, font=font("Bold", 40), fill=color)
+        label_y = top + int(vf.size * 1.08)
+        d.text((L, label_y), label[:60], font=font("Regular", 36), fill=MUTED)
+        if side_value:
+            svf = font("ExtraBold", 84)
+            d.text((R - d.textlength(side_value, font=svf), top), side_value, font=svf, fill=INK)
+            slf = font("Regular", 32)
+            d.text((R - d.textlength(side_label[:30], font=slf), top + 96), side_label[:30], font=slf, fill=MUTED)
+        body_top = label_y + 75
+    else:
+        body_top = top + 10
+
+    box = (L, body_top + 10, R, H - 120)
+    if series and len(series) > 5:
+        if headline:  # заголовок над графіком, до 2 рядків
+            hf2 = font("Bold", 36)
+            hl = wrap(d, headline, hf2, R - L, 2)
+            for i, line in enumerate(hl):
+                d.text((L, body_top + i * 46), line, font=hf2, fill=INK)
+            box = (L, body_top + len(hl) * 46 + 30, R, H - 120)
+        _chart(d, box, series, color if mood != "neutral" else UP)
+    else:
+        text = headline or ""
+        size_list = (84, 76, 68, 62, 56, 50) if not value else (64, 58, 52, 46)
+        for size in size_list:
+            f = font("ExtraBold", size)
+            lines = wrap(d, text, f, R - L, 99)
+            if len(lines) * size * 1.2 <= box[3] - box[1]:
+                break
+        lines = wrap(d, text, f, R - L, 6)
+        y = box[1] + max(0, int((box[3] - box[1] - len(lines) * size * 1.2) / 2))
+        for line in lines:
+            d.text((L, y), line, font=f, fill=INK)
+            y += int(size * 1.2)
+
+    # низ
+    d.line([(L, H - 92), (R, H - 92)], fill=GRID, width=2)
+    if sources:
+        d.text((L, H - 72), ("Source: " + sources)[:90], font=font("Regular", 28), fill=MUTED)
+    stamp = time.strftime("%b %d, %Y", time.gmtime())
+    tf = font("Regular", 28)
+    d.text((R - d.textlength(stamp, font=tf), H - 72), stamp, font=tf, fill=MUTED)
+    img.save(path, "PNG", optimize=True)
+    return path
