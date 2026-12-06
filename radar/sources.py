@@ -114,9 +114,9 @@ def _fetch(job):
     try:
         raw = _get(url)
         items = parse_telegram(raw, name) if kind == "tg" else parse_feed(raw, name)
-        return items, None
+        return name, items, None
     except Exception as e:  # одне впале джерело не зупиняє решту
-        return [], f"{name}: {type(e).__name__} {e}"[:200]
+        return name, [], f"{name}: {type(e).__name__} {e}"[:200]
 
 
 def collect():
@@ -127,12 +127,14 @@ def collect():
                + "&hl=en-US&gl=US&ceid=US:en")
         jobs.append(("rss", "Google News", url))
 
-    items, errors = [], []
+    items, errors, stats = [], [], {}
     with ThreadPoolExecutor(max_workers=12) as ex:
-        for got, err in ex.map(_fetch, jobs):
+        for name, got, err in ex.map(_fetch, jobs):
             items += got
+            stats[name] = stats.get(name, 0) + len(got)
             if err:
                 errors.append(err)
+    collect.stats = stats
 
     now = time.time()
     fresh = []

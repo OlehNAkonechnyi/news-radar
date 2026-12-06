@@ -27,6 +27,17 @@ def _api(method, fields, files=None):
         raise RuntimeError(f"Telegram {method}: HTTP {e.code} {e.read()[:300]!r}") from None
 
 
+def find_owner_chat():
+    """Перший приватний чат, що написав боту /start. Для нового бота це власник."""
+    resp = _api("getUpdates", {"timeout": 0, "allowed_updates": '["message"]'})
+    for upd in resp.get("result", []):
+        msg = upd.get("message") or {}
+        chat = msg.get("chat") or {}
+        if chat.get("type") == "private" and (msg.get("text") or "").startswith("/start"):
+            return str(chat["id"])
+    return None
+
+
 def send_photo(png_path, caption):
     with open(png_path, "rb") as f:
         data = f.read()

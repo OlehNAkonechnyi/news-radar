@@ -9,7 +9,7 @@ GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
 # Моделі пробуються по черзі, поки одна не відповість.
 GEMINI_MODELS = [m.strip() for m in os.environ.get(
     "GEMINI_MODELS",
-    "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-2.5-flash-lite,gemini-2.5-flash",
+    "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-flash-lite-latest,gemini-2.5-flash-lite",
 ).split(",") if m.strip()]
 
 HANDLE = os.environ.get("X_HANDLE", "@Ltes8194")
@@ -20,6 +20,7 @@ MIN_SCORE = int(os.environ.get("MIN_SCORE", "7"))              # поріг ва
 MAX_SEND_PER_RUN = int(os.environ.get("MAX_SEND_PER_RUN", "4"))
 MAX_AI_CANDIDATES = 10                                         # скільки сюжетів за раз оцінює Gemini
 DRY_RUN = os.environ.get("DRY_RUN", "") == "1"                 # 1 = нічого не слати, лише лог
+CHECK = os.environ.get("CHECK", "") in ("1", "true")          # перевірка джерел і картинки без ключів
 
 # --- джерела ---
 # Публічні Telegram-канали (сторінка t.me/s/<канал> відкрита без входу)

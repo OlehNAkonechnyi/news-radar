@@ -65,12 +65,52 @@ def caption_for(res, cl):
     return text
 
 
+def run_check():
+    """Перевірка без ключів: які джерела відповідають, як групуються новини, чи малюється картинка."""
+    items, errors = sources.collect()
+    print("=== ДЖЕРЕЛА (скільки записів віддала кожна стрічка) ===")
+    for name, n in sorted(sources.collect.stats.items()):
+        print(f"  {name:<20} отримано {n}")
+    for err in errors:
+        print("  [ПОМИЛКА]", err)
+    rel = [i for i in items if cluster.relevant(i)]
+    print(f"=== свіжих: {len(items)}, релевантних: {len(rel)} ===")
+    clusters = cluster.build_clusters(rel)
+    clusters.sort(key=lambda c: (len(c["sources"]), c["first_ts"]), reverse=True)
+    for cl in clusters[:15]:
+        print(f"  [{len(cl['sources'])} джер.] {cl['items'][0]['title'][:110]}  <- {', '.join(cl['sources'][:4])}")
+    os.makedirs("check", exist_ok=True)
+    top = clusters[0]["items"][0]["title"] if clusters else "Radar Check Card"
+    image.render("check/sample_card.png", category="crypto", place="CHECK", headline=top[:70],
+                 subline="Test render from GitHub Actions: fonts, layout, colors",
+                 stats=[{"value": str(len(items)), "label": "fresh items"},
+                        {"value": str(len(clusters)), "label": "stories"},
+                        {"value": str(len(errors)), "label": "source errors"}],
+                 takeaway="if you can read this, rendering works.", handle=config.HANDLE)
+    print("=== картинка: check/sample_card.png (артефакт запуску) ===")
+    print("Секрети:", "TELEGRAM_TOKEN" + (" ✅" if config.TELEGRAM_TOKEN else " ❌"),
+          "| GEMINI_API_KEY" + (" ✅" if config.GEMINI_API_KEY else " ❌"),
+          "| TELEGRAM_CHAT_ID" + (" ✅" if config.TELEGRAM_CHAT_ID else " (не обов'язково, знайду сам)"))
+
+
 def run():
-    if not (config.TELEGRAM_TOKEN and config.TELEGRAM_CHAT_ID and config.GEMINI_API_KEY) and not config.DRY_RUN:
-        print("Немає секретів TELEGRAM_TOKEN / TELEGRAM_CHAT_ID / GEMINI_API_KEY, чекаю налаштування")
+    if config.CHECK:
+        return run_check()
+    if not (config.TELEGRAM_TOKEN and config.GEMINI_API_KEY) and not config.DRY_RUN:
+        print("Немає секретів TELEGRAM_TOKEN / GEMINI_API_KEY, чекаю налаштування")
         return
 
     st = load_state()
+    auto_chat = False
+    if not config.DRY_RUN:
+        chat = config.TELEGRAM_CHAT_ID or st.get("chat_id")
+        if not chat:
+            chat = telegram.find_owner_chat()
+            auto_chat = bool(chat)
+        if not chat:
+            print("Бот ще не знає, куди писати: напиши своєму боту /start")
+            return
+        config.TELEGRAM_CHAT_ID = st["chat_id"] = chat
     items, errors = sources.collect()
     for err in errors:
         print("[source error]", err)
@@ -89,7 +129,8 @@ def run():
         save_state(st)
         print("[bootstrap] state saved, nothing sent")
         if not config.DRY_RUN:
-            telegram.send_text("📡 Радар запущено. Перевірка кожні ~10 хв, шлю лише важливе (≥%d/10)." % config.MIN_SCORE)
+            telegram.send_text("📡 Радар запущено. Перевірка кожні ~10 хв, шлю лише важливе (≥%d/10)." % config.MIN_SCORE
+                               + ("\nЧат знайдено автоматично за /start." if auto_chat else ""))
         return
 
     # пул за останні години: новини з попередніх запусків теж рахуються як джерела
