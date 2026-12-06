@@ -13,6 +13,8 @@ GEMINI_MODELS = [m.strip() for m in os.environ.get(
 ).split(",") if m.strip()]
 
 HANDLE = os.environ.get("X_HANDLE", "@Ltes8194")
+# news = інформаційна картка як у Watcher Guru, ltes = градієнтний стиль акаунта з цифрами
+IMAGE_STYLE = os.environ.get("IMAGE_STYLE", "news")
 
 # --- поведінка ---
 MAX_AGE_MIN = int(os.environ.get("MAX_AGE_MIN", "90"))        # новини старші за це ігноруються

@@ -116,3 +116,81 @@ def render(path, *, category, place, headline, subline, stats, takeaway, handle,
 
     img.save(path, "PNG", optimize=True)
     return path
+
+
+# ---------------- Інформаційний стиль (як новинні картки Watcher Guru) ----------------
+WG_BG = (12, 14, 20)
+WG_PANEL = (22, 25, 34)
+WG_RED = (230, 57, 70)
+WG_NUM = (255, 196, 61)
+
+
+def _is_num(word):
+    return any(ch.isdigit() for ch in word)
+
+
+def _wrap_words(draw, words, fnt, max_w):
+    lines, cur = [], []
+    for w in words:
+        test = " ".join(cur + [w])
+        if cur and draw.textlength(test, font=fnt) > max_w:
+            lines.append(cur)
+            cur = [w]
+        else:
+            cur.append(w)
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def render_news(path, *, text, label="JUST IN", place="", sources="", handle="@Ltes8194", category="crypto"):
+    """Картка-новина: плашка JUST IN, великий текст новини, цифри підсвічені, внизу джерела й підпис."""
+    import re as _re
+    body = _re.sub(r"^(JUST IN|BREAKING)\s*:\s*", "", text.strip(), flags=_re.I)
+    body = _re.sub(r"[\U0001F1E6-\U0001F1FF]{2}\s*", "", body)  # прапори-емодзі шрифт не малює
+    img = Image.new("RGB", (W, H), WG_BG)
+    d = ImageDraw.Draw(img)
+    accent = WG_RED if label == "BREAKING" else ACCENTS.get(category, WG_RED)
+    if category in ("crypto", "regulation", "markets", "macro", "geopolitics"):
+        accent = WG_RED
+
+    # тонка рамка-панель
+    d.rounded_rectangle([60, 60, W - 60, H - 60], radius=36, fill=WG_PANEL)
+    d.rectangle([60, 60, 72, H - 60], fill=accent)
+
+    L, R, top = 130, W - 130, 120
+    # плашка JUST IN
+    lf = font("ExtraBold", 40)
+    lw = d.textlength(label, font=lf)
+    d.rounded_rectangle([L, top, L + lw + 56, top + 70], radius=14, fill=accent)
+    d.text((L + 28, top + 10), label, font=lf, fill=WHITE)
+    if place:
+        d.text((L + lw + 86, top + 14), place.upper()[:28], font=font("SemiBold", 34), fill=GREY)
+
+    # текст новини, автопідбір розміру
+    words = body.split()
+    box_top, box_bottom = top + 120, H - 190
+    for size in (92, 84, 76, 70, 64, 58, 52, 46):
+        f = font("ExtraBold", size)
+        lines = _wrap_words(d, words, f, R - L)
+        lh = int(size * 1.18)
+        if len(lines) * lh <= box_bottom - box_top:
+            break
+    y = box_top + max(0, (box_bottom - box_top - len(lines) * lh) // 2)
+    space = d.textlength(" ", font=f)
+    for line in lines:
+        x = L
+        for w in line:
+            d.text((x, y), w, font=f, fill=WG_NUM if _is_num(w) else WHITE)
+            x += d.textlength(w, font=f) + space
+        y += lh
+
+    # низ: джерела і підпис
+    d.line([(L, H - 160), (R, H - 160)], fill=(48, 52, 66), width=2)
+    sf = font("Regular", 30)
+    if sources:
+        d.text((L, H - 135), ("Source: " + sources)[:80], font=sf, fill=GREY)
+    hf = font("Bold", 34)
+    d.text((R - d.textlength(handle, font=hf), H - 138), handle, font=hf, fill=WHITE)
+    img.save(path, "PNG", optimize=True)
+    return path

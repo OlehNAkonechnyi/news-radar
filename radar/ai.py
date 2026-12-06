@@ -26,7 +26,7 @@ For EACH cluster return an object. Rules:
 - stats: up to 3 objects {{"value": "...", "label": "..."}} ONLY with numbers that literally appear in the cluster text
   (value max 9 chars like "$115M", "-8.4%", "$47,000"; label max 4 words). Empty list if none.
 - takeaway: max 9 words, a dry one-line conclusion for the bottom of the card, no question.
-- place: short location or org tag for the card kicker, e.g. "USA", "BINANCE", "GLOBAL", max 12 chars, uppercase.
+- place: short tag shown next to "JUST IN" on the card: country or market, e.g. "United States", "Crypto market", "Binance", "Global markets", max 20 chars.
 
 HARD RULES for every text: use only facts present in the cluster text, never invent numbers, names or dates.
 Never end with a question. Never use the long dash character. No investment advice, no "buy"/"sell" calls.

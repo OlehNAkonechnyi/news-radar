@@ -81,13 +81,14 @@ def run_check():
         print(f"  [{len(cl['sources'])} джер.] {cl['items'][0]['title'][:110]}  <- {', '.join(cl['sources'][:4])}")
     os.makedirs("check", exist_ok=True)
     top = clusters[0]["items"][0]["title"] if clusters else "Radar Check Card"
+    image.render_news("check/news_card.png", text=top, place="check", sources="radar test", handle=config.HANDLE)
     image.render("check/sample_card.png", category="crypto", place="CHECK", headline=top[:70],
                  subline="Test render from GitHub Actions: fonts, layout, colors",
                  stats=[{"value": str(len(items)), "label": "fresh items"},
                         {"value": str(len(clusters)), "label": "stories"},
                         {"value": str(len(errors)), "label": "source errors"}],
                  takeaway="if you can read this, rendering works.", handle=config.HANDLE)
-    print("=== картинка: check/sample_card.png (артефакт запуску) ===")
+    print("=== картинки: check/news_card.png і check/sample_card.png (артефакт запуску) ===")
     print("Секрети:", "TELEGRAM_TOKEN" + (" ✅" if config.TELEGRAM_TOKEN else " ❌"),
           "| GEMINI_API_KEY" + (" ✅" if config.GEMINI_API_KEY else " ❌"),
           "| TELEGRAM_CHAT_ID" + (" ✅" if config.TELEGRAM_CHAT_ID else " (не обов'язково, знайду сам)"))
@@ -177,11 +178,22 @@ def run():
         for imp, idx, r, cl in picked[: config.MAX_SEND_PER_RUN]:
             title = cl["items"][0]["title"]
             png = f"card_{idx}.png"
-            image.render(png, category=r.get("category", "crypto"), place=r.get("place") or "GLOBAL",
-                         headline=ai.clean_text(r.get("headline"), 80),
-                         subline=ai.clean_text(r.get("subline"), 120),
-                         stats=r.get("stats") or [], takeaway=ai.clean_text(r.get("takeaway"), 70),
-                         handle=config.HANDLE, breaking=imp >= 10)
+            src_names = []
+            for it in cl["items"]:
+                n = it["source"].replace("TG @", "")
+                if n not in src_names and n != "Google News":
+                    src_names.append(n)
+            if config.IMAGE_STYLE == "news":
+                image.render_news(png, text=ai.clean_text(r.get("post_wg"), 240),
+                                  label="BREAKING" if imp >= 10 else "JUST IN",
+                                  place=r.get("place") or "", sources=", ".join(src_names[:3]),
+                                  handle=config.HANDLE, category=r.get("category", "crypto"))
+            else:
+                image.render(png, category=r.get("category", "crypto"), place=r.get("place") or "GLOBAL",
+                             headline=ai.clean_text(r.get("headline"), 80),
+                             subline=ai.clean_text(r.get("subline"), 120),
+                             stats=r.get("stats") or [], takeaway=ai.clean_text(r.get("takeaway"), 70),
+                             handle=config.HANDLE, breaking=imp >= 10)
             cap = caption_for(r, cl)
             msg_id = None
             if config.DRY_RUN:
