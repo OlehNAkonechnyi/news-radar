@@ -67,7 +67,8 @@ def caption_for(res, cl):
 
 def run():
     if not (config.TELEGRAM_TOKEN and config.TELEGRAM_CHAT_ID and config.GEMINI_API_KEY) and not config.DRY_RUN:
-        sys.exit("Немає секретів TELEGRAM_TOKEN / TELEGRAM_CHAT_ID / GEMINI_API_KEY")
+        print("Немає секретів TELEGRAM_TOKEN / TELEGRAM_CHAT_ID / GEMINI_API_KEY, чекаю налаштування")
+        return
 
     st = load_state()
     items, errors = sources.collect()
