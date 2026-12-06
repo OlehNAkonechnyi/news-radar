@@ -80,5 +80,5 @@ BLOCK = [
     "could reach", "could hit", "will reach", "magic beans", "best crypto", "top crypto", "presale",
     "sponsored", "press release", "price analysis", "technical analysis", "here's why", "here is why",
     "what to expect", "explained", "guide", "review", "giveaway", "lakh", "₹", "opinion |", "opinion:",
-    "my wife", "my husband", "steps,", "setup:",
+    "my wife", "my husband", "steps,", "setup:", "gold rate today", "gold price today in", "upi", "forecast:",
 ]

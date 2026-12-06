@@ -31,6 +31,15 @@ def save_state(st):
         json.dump(st, f, ensure_ascii=False)
 
 
+def same_story(a, b):
+    ta, tb = cluster.tokens(a) - {"just", "breaking"}, cluster.tokens(b) - {"just", "breaking"}
+    if not ta or not tb:
+        return False
+    inter = len(ta & tb)
+    small = min(len(ta), len(tb))
+    return inter / len(ta | tb) >= 0.3 or inter / small >= 0.55 or (inter >= 3 and inter / small >= 0.35)
+
+
 def e(s):
     return html.escape(s or "", quote=False)
 
@@ -180,7 +189,18 @@ def run():
             elif r:
                 print(f"[skip {r.get('importance')}] {cl['items'][0]['title'][:90]}")
         picked.sort(key=lambda x: (-x[0], x[1]))
-        for imp, idx, r, cl in picked[: config.MAX_SEND_PER_RUN]:
+        # той самий сюжет різними словами: порівнюємо готові пости між собою й з уже надісланими
+        done_posts = [s.get("post", "") for s in st["sent"] if s.get("post")]
+        uniq = []
+        for p in picked:
+            post = p[2].get("post_wg", "")
+            dup = any(same_story(post, d) for d in done_posts)
+            done_posts.append(post)
+            if dup:
+                print(f"[dup] {post[:90]}")
+                continue
+            uniq.append(p)
+        for imp, idx, r, cl in uniq[: config.MAX_SEND_PER_RUN]:
             title = cl["items"][0]["title"]
             png = f"card_{idx}.png"
             src_names = []
@@ -206,7 +226,8 @@ def run():
             else:
                 resp = telegram.send_photo(png, cap)
                 msg_id = resp.get("result", {}).get("message_id")
-            st["sent"].append({"title": title, "ts": time.time(), "n": len(cl["sources"]), "msg_id": msg_id})
+            st["sent"].append({"title": title, "ts": time.time(), "n": len(cl["sources"]), "msg_id": msg_id,
+                               "post": r.get("post_wg", "")})
             print(f"[sent {imp}] {title[:90]}")
 
     st["pool"] = [{k: i[k] for k in ("id", "title", "source", "url", "ts")} for i in pool.values()]

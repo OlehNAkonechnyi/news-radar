@@ -31,6 +31,7 @@ For EACH cluster return an object. Rules:
 HARD RULES for every text: use only facts present in the cluster text, never invent numbers, names or dates.
 Never end with a question. Never use the long dash character. No investment advice, no "buy"/"sell" calls.
 If the cluster text is too vague to write a factual post, give importance <= 4.
+If several clusters describe the SAME story (same event, same statement), keep only the best one and give the others importance 1.
 
 Return JSON: {{"items": [{{"id": <cluster id>, "importance": int, "category": str, "post_wg": str,
 "post_human": str, "headline": str, "subline": str, "stats": [], "takeaway": str, "place": str}}]}}
