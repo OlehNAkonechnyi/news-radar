@@ -26,11 +26,14 @@ Decrypt, Bitcoin Magazine, CNBC, MarketWatch, а також 8 пошуків Goo
 ## Налаштування (один раз)
 
 1. **Бот**: у Telegram @BotFather → `/newbot` → скопіювати токен. Написати новому боту `/start`.
-2. **Chat ID**: відкрити в браузері `https://api.telegram.org/bot<ТОКЕН>/getUpdates`, знайти `"chat":{"id":123456789`.
-3. **Gemini ключ**: aistudio.google.com → Get API key (можна той самий, що в іншому боті).
-4. **Секрети**: репозиторій → Settings → Secrets and variables → Actions → New repository secret:
-   `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID`, `GEMINI_API_KEY`.
-5. **Запуск**: Actions → News radar → Run workflow. Далі він іде сам кожні 10 хв.
+2. **Gemini ключ**: aistudio.google.com → Get API key (можна той самий, що в іншому боті).
+3. **Секрети**: репозиторій → Settings → Secrets and variables → Actions → New repository secret:
+   `TELEGRAM_TOKEN`, `GEMINI_API_KEY`. Chat ID бот знайде сам за твоїм `/start`
+   (за бажання можна додати `TELEGRAM_CHAT_ID` вручну).
+4. **Запуск**: Actions → News radar → Run workflow. Далі він іде сам кожні 10 хв.
+
+**Перевірка без ключів**: Actions → News radar → Run workflow → галочка «Лише перевірка».
+У лозі видно, скільки новин дало кожне джерело, які сюжети склеїлися, а в артефактах є тестова картинка.
 
 ## Налаштування без коду
 
