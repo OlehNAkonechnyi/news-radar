@@ -2,7 +2,7 @@ name: News radar
 
 on:
   schedule:
-    - cron: "3-59/10 * * * *"   # кожні 10 хв (GitHub може запізнюватися на кілька хвилин)
+    - cron: "*/10 * * * *"   # кожні 10 хв (GitHub може запізнюватися на кілька хвилин)
   workflow_dispatch:
     inputs:
       check:
