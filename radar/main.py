@@ -1,0 +1,158 @@
+"""Один запуск: зібрати → згрупувати → оцінити → картинка → Telegram. Стан у state/state.json."""
+import html
+import json
+import os
+import sys
+import time
+
+from . import ai, cluster, config, image, sources, telegram
+
+STATE = os.path.join("state", "state.json")
+KEEP_SEEN_H = 48      # скільки пам'ятати переглянуті новини
+KEEP_POOL_H = 6       # вікно, в якому рахуємо незалежні джерела
+KEEP_SENT_H = 18      # не повторювати той самий сюжет
+
+
+def load_state():
+    try:
+        with open(STATE) as f:
+            return json.load(f)
+    except Exception:
+        return {"seen": {}, "pool": [], "sent": [], "bootstrapped": False}
+
+
+def save_state(st):
+    os.makedirs("state", exist_ok=True)
+    now = time.time()
+    st["seen"] = {k: v for k, v in st["seen"].items() if now - v < KEEP_SEEN_H * 3600}
+    st["pool"] = [p for p in st["pool"] if now - p["ts"] < KEEP_POOL_H * 3600][-1500:]
+    st["sent"] = [s for s in st["sent"] if now - s["ts"] < KEEP_SENT_H * 3600]
+    with open(STATE, "w") as f:
+        json.dump(st, f, ensure_ascii=False)
+
+
+def e(s):
+    return html.escape(s or "", quote=False)
+
+
+def ago(ts):
+    m = max(0, int((time.time() - ts) / 60))
+    return f"{m} хв тому" if m < 60 else f"{m // 60} год {m % 60} хв тому"
+
+
+def caption_for(res, cl):
+    n = len(cl["sources"])
+    check = "✅ підтверджено: " + str(n) + " джерела" if n >= 2 else "⚠️ поки 1 джерело, перевір перед постом"
+    imp = int(res.get("importance", 0))
+    fire = "🚨" if imp >= 9 else "🔴" if imp >= 8 else "🟠"
+    wg = ai.clean_text(res.get("post_wg"), 240)
+    hu = ai.clean_text(res.get("post_human"), 260)
+    links, used = [], set()
+    for it in cl["items"]:
+        key = cluster.source_key(it["source"])
+        if key in used or not it["url"]:
+            continue
+        used.add(key)
+        links.append(f'<a href="{e(it["url"])}">{e(it["source"])}</a>')
+        if len(links) == 4:
+            break
+    text = (f"{fire} <b>{imp}/10 · {e(res.get('category', ''))}</b> · {ago(cl['first_ts'])}\n{check}\n\n"
+            f"<b>Watcher Guru стиль</b> ({len(wg)} симв.):\n<code>{e(wg)}</code>\n\n"
+            f"<b>Людський варіант</b> ({len(hu)} симв.):\n<code>{e(hu)}</code>\n\n"
+            f"Джерела: {' · '.join(links)}")
+    if len(text) > 1000:  # ліміт підпису Telegram 1024
+        text = text.replace(f"\n\n<b>Людський варіант</b> ({len(hu)} симв.):\n<code>{e(hu)}</code>", "")
+    return text
+
+
+def run():
+    if not (config.TELEGRAM_TOKEN and config.TELEGRAM_CHAT_ID and config.GEMINI_API_KEY) and not config.DRY_RUN:
+        sys.exit("Немає секретів TELEGRAM_TOKEN / TELEGRAM_CHAT_ID / GEMINI_API_KEY")
+
+    st = load_state()
+    items, errors = sources.collect()
+    for err in errors:
+        print("[source error]", err)
+    items = [i for i in items if cluster.relevant(i)]
+    new_ids = {i["id"] for i in items if i["id"] not in st["seen"]}
+    print(f"[collect] relevant fresh: {len(items)}, new: {len(new_ids)}")
+
+    now = time.time()
+    for i in items:
+        st["seen"].setdefault(i["id"], now)
+
+    # Перший запуск: лише запам'ятовуємо, щоб не засипати старими новинами
+    if not st.get("bootstrapped"):
+        st["bootstrapped"] = True
+        st["pool"] = [{k: i[k] for k in ("id", "title", "source", "url", "ts")} for i in items]
+        save_state(st)
+        print("[bootstrap] state saved, nothing sent")
+        if not config.DRY_RUN:
+            telegram.send_text("📡 Радар запущено. Перевірка кожні ~10 хв, шлю лише важливе (≥%d/10)." % config.MIN_SCORE)
+        return
+
+    # пул за останні години: новини з попередніх запусків теж рахуються як джерела
+    pool = {p["id"]: dict(p, summary="") for p in st["pool"]}
+    for i in items:
+        pool[i["id"]] = i
+    clusters = cluster.build_clusters(list(pool.values()))
+
+    # 1) оновлення: сюжет, що прийшов з 1 джерелом, отримав друге
+    for s in st["sent"]:
+        if s.get("n", 0) >= 2:
+            continue
+        for cl in clusters:
+            if cluster.matches_text(cl, s["title"]) and len(cl["sources"]) >= 2:
+                s["n"] = len(cl["sources"])
+                msg = "✅ Підтверджено другим джерелом: " + ", ".join(e(x) for x in cl["sources"][:4])
+                if not config.DRY_RUN:
+                    telegram.send_text(msg, reply_to=s.get("msg_id"))
+                print("[confirm]", s["title"][:80])
+                break
+
+    # 2) нові сюжети
+    cand = []
+    for cl in clusters:
+        if not any(i["id"] in new_ids for i in cl["items"]):
+            continue
+        if any(cluster.matches_text(cl, s["title"]) for s in st["sent"]):
+            continue
+        cand.append(cl)
+    cand.sort(key=lambda c: (len(c["sources"]), c["first_ts"]), reverse=True)
+    cand = cand[: config.MAX_AI_CANDIDATES]
+    print(f"[cluster] candidates: {len(cand)}")
+
+    if cand:
+        results = ai.analyze(cand)
+        picked = []
+        for idx, cl in enumerate(cand):
+            r = results.get(idx)
+            if r and int(r.get("importance", 0)) >= config.MIN_SCORE and r.get("post_wg"):
+                picked.append((int(r["importance"]), idx, r, cl))
+            elif r:
+                print(f"[skip {r.get('importance')}] {cl['items'][0]['title'][:90]}")
+        picked.sort(key=lambda x: (-x[0], x[1]))
+        for imp, idx, r, cl in picked[: config.MAX_SEND_PER_RUN]:
+            title = cl["items"][0]["title"]
+            png = f"card_{idx}.png"
+            image.render(png, category=r.get("category", "crypto"), place=r.get("place") or "GLOBAL",
+                         headline=ai.clean_text(r.get("headline"), 80),
+                         subline=ai.clean_text(r.get("subline"), 120),
+                         stats=r.get("stats") or [], takeaway=ai.clean_text(r.get("takeaway"), 70),
+                         handle=config.HANDLE, breaking=imp >= 10)
+            cap = caption_for(r, cl)
+            msg_id = None
+            if config.DRY_RUN:
+                print("[dry]", cap.replace("\n", " | ")[:400])
+            else:
+                resp = telegram.send_photo(png, cap)
+                msg_id = resp.get("result", {}).get("message_id")
+            st["sent"].append({"title": title, "ts": time.time(), "n": len(cl["sources"]), "msg_id": msg_id})
+            print(f"[sent {imp}] {title[:90]}")
+
+    st["pool"] = [{k: i[k] for k in ("id", "title", "source", "url", "ts")} for i in pool.values()]
+    save_state(st)
+
+
+if __name__ == "__main__":
+    run()

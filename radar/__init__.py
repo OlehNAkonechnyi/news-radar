@@ -1,0 +1,1 @@
+"""News radar package."""

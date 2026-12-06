@@ -1,0 +1,62 @@
+"""Усі налаштування в одному місці. Ключі беруться лише з секретів GitHub (env)."""
+import os
+
+# --- секрети (GitHub → Settings → Secrets and variables → Actions) ---
+TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN", "")
+TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
+
+# Моделі пробуються по черзі, поки одна не відповість.
+GEMINI_MODELS = [m.strip() for m in os.environ.get(
+    "GEMINI_MODELS",
+    "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-2.5-flash-lite,gemini-2.5-flash",
+).split(",") if m.strip()]
+
+HANDLE = os.environ.get("X_HANDLE", "@Ltes8194")
+
+# --- поведінка ---
+MAX_AGE_MIN = int(os.environ.get("MAX_AGE_MIN", "90"))        # новини старші за це ігноруються
+MIN_SCORE = int(os.environ.get("MIN_SCORE", "7"))              # поріг важливості 1–10
+MAX_SEND_PER_RUN = int(os.environ.get("MAX_SEND_PER_RUN", "4"))
+MAX_AI_CANDIDATES = 10                                         # скільки сюжетів за раз оцінює Gemini
+DRY_RUN = os.environ.get("DRY_RUN", "") == "1"                 # 1 = нічого не слати, лише лог
+
+# --- джерела ---
+# Публічні Telegram-канали (сторінка t.me/s/<канал> відкрита без входу)
+TG_CHANNELS = [c.strip() for c in os.environ.get(
+    "TG_CHANNELS", "WatcherGuru"
+).split(",") if c.strip()]
+
+RSS_FEEDS = {
+    "CoinDesk": "https://www.coindesk.com/arc/outboundfeeds/rss/",
+    "Cointelegraph": "https://cointelegraph.com/rss",
+    "The Block": "https://www.theblock.co/rss.xml",
+    "Decrypt": "https://decrypt.co/feed",
+    "Bitcoin Magazine": "https://bitcoinmagazine.com/.rss/full/",
+    "CNBC Finance": "https://www.cnbc.com/id/10000664/device/rss/rss.html",
+    "MarketWatch": "https://feeds.content.dowjones.io/public/rss/mw_topstories",
+}
+
+# Google News RSS: дає Reuters, Bloomberg, AP тощо. "when:2h" = лише останні 2 год.
+GNEWS_QUERIES = [
+    "bitcoin OR ethereum OR crypto",
+    "crypto hack OR exploit OR liquidations",
+    "SEC crypto OR stablecoin OR crypto ETF",
+    "Federal Reserve OR Fed rate OR Powell OR Warsh",
+    "Trump tariffs OR Trump economy OR Trump crypto",
+    "gold price OR oil price OR central bank",
+    "ECB OR \"Bank of Japan\" OR \"Bank of England\" rates",
+    "Binance OR Coinbase listing OR delisting",
+]
+
+# Слова, без яких новина навіть не йде на оцінку
+KEYWORDS = [
+    "bitcoin", "btc", "ethereum", "eth", "crypto", "solana", "xrp", "stablecoin", "token",
+    "coin", "etf", "sec", "cftc", "binance", "coinbase", "tether", "usdt", "usdc", "defi",
+    "hack", "exploit", "drain", "stolen", "liquidat", "short", "long", "whale", "listing",
+    "delist", "airdrop", "fed", "federal reserve", "rate", "inflation", "cpi", "jobs",
+    "powell", "warsh", "trump", "tariff", "sanction", "treasury", "bond", "yield", "gold",
+    "silver", "oil", "brent", "dollar", "ecb", "central bank", "bank of japan", "recession",
+    "stock", "s&p", "nasdaq", "dow", "blackrock", "microstrategy", "strategy", "saylor",
+    "bankrupt", "default", "war", "ceasefire", "china", "iran", "russia", "opec",
+]

@@ -1,0 +1,91 @@
+"""Gemini: оцінює важливість і пише готові пости + текст для картинки. Один запит на запуск."""
+import json
+import time
+import urllib.error
+import urllib.request
+
+from . import config
+
+PROMPT = """You are the news desk for the X account {handle}: fast crypto + macro news in English.
+Today is {today} (UTC). Below are fresh news clusters. Each cluster = one story seen in one or more sources.
+
+For EACH cluster return an object. Rules:
+- importance 1-10 for a crypto/markets audience on X. 9-10: market-moving now (big liquidations, major hack,
+  Fed/central bank decision, Trump statement moving markets, ETF approval, exchange collapse, big price level break).
+  7-8: clearly newsworthy (listings/delistings on big exchanges, regulation, big company buys BTC, gold/oil record).
+  1-6: routine, opinion, price predictions, sponsored, old, duplicate, local news, how-to, podcasts.
+- category: one of crypto, macro, hack, liquidations, regulation, geopolitics, markets.
+- post_wg: ONE sentence in the Watcher Guru style. Start with "JUST IN:" (or "BREAKING:" only for importance 10).
+  Add a country flag emoji after the colon when a country/government/central bank is the subject (🇺🇸 🇨🇳 🇪🇺 🇯🇵 🇬🇧 🇷🇺 🇺🇦 🇮🇷 etc).
+  Write money in full digits with commas ($115,000,000 not $115M). Quotes in "double quotes" if someone said it.
+  Max 220 characters. No hashtags, no links, no emojis except one flag.
+- post_human: alternative post for the same story, lowercase, conversational, a twist: irony, a counted number,
+  a contrast or a deadpan joke, then the fact. Max 240 characters. Must not sound like a news agency.
+- headline: max 7 words for an image card, Title Case, no emoji.
+- subline: max 14 words, the key context for the image card.
+- stats: up to 3 objects {{"value": "...", "label": "..."}} ONLY with numbers that literally appear in the cluster text
+  (value max 9 chars like "$115M", "-8.4%", "$47,000"; label max 4 words). Empty list if none.
+- takeaway: max 9 words, a dry one-line conclusion for the bottom of the card, no question.
+- place: short location or org tag for the card kicker, e.g. "USA", "BINANCE", "GLOBAL", max 12 chars, uppercase.
+
+HARD RULES for every text: use only facts present in the cluster text, never invent numbers, names or dates.
+Never end with a question. Never use the long dash character. No investment advice, no "buy"/"sell" calls.
+If the cluster text is too vague to write a factual post, give importance <= 4.
+
+Return JSON: {{"items": [{{"id": <cluster id>, "importance": int, "category": str, "post_wg": str,
+"post_human": str, "headline": str, "subline": str, "stats": [], "takeaway": str, "place": str}}]}}
+
+CLUSTERS:
+{clusters}
+"""
+
+
+def _call(model, prompt):
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    body = json.dumps({
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {"temperature": 0.7, "responseMimeType": "application/json"},
+    }).encode()
+    req = urllib.request.Request(url, data=body, headers={
+        "Content-Type": "application/json", "x-goog-api-key": config.GEMINI_API_KEY})
+    with urllib.request.urlopen(req, timeout=90) as r:
+        data = json.loads(r.read())
+    text = data["candidates"][0]["content"]["parts"][0]["text"]
+    return json.loads(text)
+
+
+def analyze(clusters):
+    blocks = []
+    for idx, cl in enumerate(clusters):
+        lines = [f"[cluster {idx}] sources: {', '.join(cl['sources'])}"]
+        for it in cl["items"][:6]:
+            s = f"- ({it['source']}) {it['title']}"
+            if it.get("summary"):
+                s += f" | {it['summary'][:220]}"
+            lines.append(s)
+        blocks.append("\n".join(lines))
+    prompt = PROMPT.format(handle=config.HANDLE, today=time.strftime("%Y-%m-%d %H:%M", time.gmtime()),
+                           clusters="\n\n".join(blocks))
+    last = None
+    for model in config.GEMINI_MODELS:
+        for attempt in range(2):
+            try:
+                res = _call(model, prompt)
+                print(f"[ai] model {model} ok")
+                return {int(x["id"]): x for x in res.get("items", []) if str(x.get("id", "")).isdigit()}
+            except urllib.error.HTTPError as e:
+                last = f"{model}: HTTP {e.code} {e.read()[:200]!r}"
+                if e.code in (404, 400):
+                    break          # моделі нема, пробуємо наступну
+                time.sleep(4)      # 429/5xx: ще раз
+            except Exception as e:
+                last = f"{model}: {type(e).__name__} {e}"
+                time.sleep(2)
+    raise RuntimeError(f"Gemini недоступний: {last}")
+
+
+def clean_text(s, limit):
+    s = (s or "").replace(" — ", ", ").replace("—", ", ").replace(" – ", ", ").replace("–", "-").strip()
+    while s.endswith("?"):
+        s = s[:-1].rstrip() + "."
+    return s[:limit]
