@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "3-59/10 * * * *"   # кожні 10 хв (GitHub може запізнюватися на кілька хвилин)
   workflow_dispatch:
+    inputs:
+      check:
+        description: "Лише перевірка джерел і картинки (без ШІ й Telegram)"
+        type: boolean
+        default: false
 
 concurrency:
   group: radar
@@ -39,10 +44,18 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           MIN_SCORE: ${{ vars.MIN_SCORE || '7' }}
+          CHECK: ${{ inputs.check && '1' || '' }}
         run: python -m radar.main
 
+      - name: Upload check card
+        if: ${{ inputs.check }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-card
+          path: check/sample_card.png
+
       - name: Save state
-        if: always() && hashFiles('state/state.json') != ''
+        if: always() && !inputs.check && hashFiles('state/state.json') != ''
         uses: actions/cache/save@v4
         with:
           path: state
