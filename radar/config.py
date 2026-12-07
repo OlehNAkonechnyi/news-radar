@@ -21,6 +21,8 @@ IMAGE_STYLE = os.environ.get("IMAGE_STYLE", "wg")
 MAX_AGE_MIN = int(os.environ.get("MAX_AGE_MIN", "90"))        # новини старші за це ігноруються
 MIN_SCORE = int(os.environ.get("MIN_SCORE", "7"))              # поріг важливості 1–10
 MAX_SEND_PER_RUN = int(os.environ.get("MAX_SEND_PER_RUN", "4"))
+MIN_SEND_PER_RUN = int(os.environ.get("MIN_SEND_PER_RUN", "3"))  # добираємо до стількох, якщо сильних мало
+FILL_SCORE = int(os.environ.get("FILL_SCORE", "5"))               # мінімальна важливість для добору
 MAX_AI_CANDIDATES = 15                                         # скільки сюжетів за раз оцінює Gemini
 DRY_RUN = os.environ.get("DRY_RUN", "") == "1"                 # 1 = нічого не слати, лише лог
 CHECK = os.environ.get("CHECK", "") in ("1", "true")          # перевірка джерел і картинки без ключів

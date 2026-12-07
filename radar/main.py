@@ -144,7 +144,7 @@ def run():
         save_state(st)
         print("[bootstrap] state saved, nothing sent")
         if not config.DRY_RUN:
-            telegram.send_text("📡 Радар запущено. Перевірка кожні ~10 хв, шлю лише важливе (≥%d/10)." % config.MIN_SCORE
+            telegram.send_text("📡 Радар запущено. З 12:00 до 18:00 кожні 30 хв шлю 3–4 головні новини."
                                + ("\nЧат знайдено автоматично за /start." if auto_chat else ""))
         return
 
@@ -184,11 +184,14 @@ def run():
         picked = []
         for idx, cl in enumerate(cand):
             r = results.get(idx)
-            if r and int(r.get("importance", 0)) >= config.MIN_SCORE and r.get("post_wg"):
+            if r and int(r.get("importance", 0)) >= config.FILL_SCORE and r.get("post_wg"):
                 picked.append((int(r["importance"]), idx, r, cl))
             elif r:
                 print(f"[skip {r.get('importance')}] {cl['items'][0]['title'][:90]}")
         picked.sort(key=lambda x: (-x[0], x[1]))
+        # сильні (≥MIN_SCORE) завжди; слабші лише щоб добрати до MIN_SEND_PER_RUN
+        strong = [p for p in picked if p[0] >= config.MIN_SCORE]
+        picked = strong + [p for p in picked if p[0] < config.MIN_SCORE][: max(0, config.MIN_SEND_PER_RUN - len(strong))]
         # той самий сюжет різними словами: порівнюємо готові пости між собою й з уже надісланими
         done_posts = [s.get("post", "") for s in st["sent"] if s.get("post")]
         uniq = []

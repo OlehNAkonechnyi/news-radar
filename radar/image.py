@@ -296,8 +296,5 @@ def render_wg(path, *, subject, value="", label="", change="", side_value="", si
     d.line([(L, H - 92), (R, H - 92)], fill=GRID, width=2)
     if sources:
         d.text((L, H - 72), ("Source: " + sources)[:90], font=font("Regular", 28), fill=MUTED)
-    stamp = time.strftime("%b %d, %Y", time.gmtime())
-    tf = font("Regular", 28)
-    d.text((R - d.textlength(stamp, font=tf), H - 72), stamp, font=tf, fill=MUTED)
     img.save(path, "PNG", optimize=True)
     return path
