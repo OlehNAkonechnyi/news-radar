@@ -5,6 +5,10 @@ on:
     - cron: "7 * * * *"   # запасний пуск, якщо ланцюжок обірветься (GitHub часто ігнорує)
   workflow_dispatch:
     inputs:
+      now:
+        description: "Одразу зробити один прохід і надіслати новини (тест), далі як звичайно"
+        type: boolean
+        default: false
       check:
         description: "Лише перевірка джерел і картинки (без ШІ й Telegram)"
         type: boolean
@@ -49,10 +53,12 @@ jobs:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           MIN_SCORE: ${{ vars.MIN_SCORE || '7' }}
           CHECK: ${{ inputs.check && '1' || '' }}
+          NOW: ${{ inputs.now && '1' || '' }}
           LOOP_MIN: ${{ vars.LOOP_MIN || '50' }}
         run: |
           # Перевірка режиму: один прохід.
           if [ -n "$CHECK" ]; then python -m radar.main; exit; fi
+          if [ -n "$NOW" ]; then python -m radar.main || echo "тестовий прохід з помилкою"; fi
           # Звичайний режим: прохід о :00 і :30 за Варшавою, лише з 10:00 до 17:30.
           # Поза цими годинами запуск просто чекає, щоб ланцюжок не обривався.
           end=$((SECONDS + LOOP_MIN*60))
