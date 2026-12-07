@@ -34,6 +34,20 @@ For EACH cluster return an object. Rules:
   coin (CoinGecko id if the story is mainly about one coin's price: "bitcoin", "ethereum", "solana", "ripple",
   "binancecoin", "dogecoin", "cardano"; else "").
   Numbers must literally come from the cluster text.
+- visual: which picture template fits THIS story best, object with "type" and its fields. Pick honestly by content:
+  "price" = story is mainly one coin's price move (set card.coin);
+  "quote" = a named person said something notable: "quote" = their words exactly as in the text (max 120 chars),
+            "speaker" = name + short role, e.g. "Jerome Powell, Fed Chair";
+  "alert" = hack, exploit, theft, liquidations, crash, bankruptcy (big loss number goes to card.value);
+  "change" = a number moved from A to B (rate decision, inflation print, forecast revision): "before", "after"
+            (compact, e.g. "4.00%", "3.75%"), both literally from the text;
+  "geo" = governments/countries: deals, sanctions, tariffs, wars, elections: "countries" = up to 3 ISO2 codes
+          (US, CN, EU, UA, RU, GB, JP, DE, FR, IT, PL, CH, NL ...);
+  "listing" = exchange lists/delists/launches a token: "exchange", "ticker" (without $), "action" ("LISTING",
+              "DELISTING" or "LAUNCH");
+  "number" = one striking number is the point (card.value);
+  "headline" = none of the above.
+  Example: {{"type": "quote", "quote": "...", "speaker": "..."}}. Use only facts from the cluster text.
 - place: short tag shown next to "JUST IN" on the card: country or market, e.g. "United States", "Crypto market", "Binance", "Global markets", max 20 chars.
 
 HARD RULES for every text: use only facts present in the cluster text, never invent numbers, names or dates.
@@ -42,7 +56,7 @@ If the cluster text is too vague to write a factual post, give importance <= 4.
 If several clusters describe the SAME story (same event, same statement), keep only the best one and give the others importance 1.
 
 Return JSON: {{"items": [{{"id": <cluster id>, "importance": int, "category": str, "post_wg": str,
-"post_human": str, "headline": str, "subline": str, "stats": [], "takeaway": str, "place": str, "card": {{}}}}]}}
+"post_human": str, "headline": str, "subline": str, "stats": [], "takeaway": str, "place": str, "card": {{}}, "visual": {{}}}}]}}
 
 CLUSTERS:
 {clusters}

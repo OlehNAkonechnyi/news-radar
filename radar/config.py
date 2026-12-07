@@ -15,7 +15,7 @@ GEMINI_MODELS = [m.strip() for m in os.environ.get(
 HANDLE = os.environ.get("X_HANDLE", "@Ltes8194")
 # wg = світла інфографіка як у Watcher Guru (за замовчуванням), news = темна картка з текстом,
 # ltes = градієнтний стиль акаунта з цифрами
-IMAGE_STYLE = os.environ.get("IMAGE_STYLE", "wg")
+IMAGE_STYLE = os.environ.get("IMAGE_STYLE", "auto")
 
 # --- поведінка ---
 MAX_AGE_MIN = int(os.environ.get("MAX_AGE_MIN", "90"))        # новини старші за це ігноруються

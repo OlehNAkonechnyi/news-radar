@@ -5,7 +5,7 @@ import os
 import sys
 import time
 
-from . import ai, cluster, config, image, market, sources, telegram
+from . import ai, cards, cluster, config, image, market, sources, telegram
 
 STATE = os.path.join("state", "state.json")
 KEEP_SEEN_H = 48      # скільки пам'ятати переглянуті новини
@@ -144,7 +144,7 @@ def run():
         save_state(st)
         print("[bootstrap] state saved, nothing sent")
         if not config.DRY_RUN:
-            telegram.send_text("📡 Радар запущено. З 12:00 до 18:00 кожні 30 хв шлю 3–4 головні новини."
+            telegram.send_text("📡 Радар запущено. З 10:00 до 18:00 кожні 30 хв шлю 3–4 головні новини."
                                + ("\nЧат знайдено автоматично за /start." if auto_chat else ""))
         return
 
@@ -211,7 +211,24 @@ def run():
                 n = it["source"].replace("TG @", "")
                 if n not in src_names and n != "Google News":
                     src_names.append(n)
-            if config.IMAGE_STYLE == "wg":
+            if config.IMAGE_STYLE == "auto":
+                card = r.get("card") or {}
+                series, pv, pl, change, mood = None, "", "", "", card.get("mood", "neutral")
+                if (r.get("visual") or {}).get("type") == "price":
+                    m = market.coin_24h(card.get("coin", ""))
+                    if m:
+                        series, price, ch = m
+                        change = f"{ch:+.1f}%"
+                        if not card.get("value"):
+                            pv, pl = market.fmt_price(price), f"{card.get('subject', '')} price, last 24h"
+                        if mood == "neutral":
+                            mood = "up" if ch >= 0 else "down"
+                kind = cards.render_auto(png, r, series=series, price_value=pv, price_label=pl,
+                                         change=change if (pv or card.get("value", "")).startswith("$") else "",
+                                         mood=mood, sources=", ".join(src_names[:3]), handle=config.HANDLE,
+                                         tag="BREAKING" if imp >= 10 else "JUST IN")
+                print(f"[card] {kind}")
+            elif config.IMAGE_STYLE == "wg":
                 card = r.get("card") or {}
                 value, change, label = card.get("value", ""), "", card.get("value_label", "")
                 mood = card.get("mood", "neutral")
