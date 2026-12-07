@@ -95,7 +95,7 @@ def analyze(clusters):
                            clusters="\n\n".join(blocks))
     last = None
     for model in config.GEMINI_MODELS:
-        for attempt in range(2):
+        for attempt in range(3):
             try:
                 res = _call(model, prompt)
                 print(f"[ai] model {model} ok")
@@ -105,7 +105,7 @@ def analyze(clusters):
                 print("[ai fail]", last)
                 if e.code in (404, 400, 429):
                     break          # моделі нема або вичерпано ліміт: одразу наступна модель
-                time.sleep(4)      # 5xx (перевантаження): ще раз
+                time.sleep((10, 25, 0)[attempt])  # 5xx (перевантаження Google): чекаємо й пробуємо ще
             except Exception as e:
                 last = f"{model}: {type(e).__name__} {str(e)[:300]}"
                 print("[ai fail]", last)
