@@ -71,11 +71,11 @@ def _call(model, prompt):
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     body = json.dumps({
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-        "generationConfig": {"responseMimeType": "application/json"},
+        "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": 16384},
     }).encode()
     req = urllib.request.Request(url, data=body, headers={
         "Content-Type": "application/json", "x-goog-api-key": config.GEMINI_API_KEY})
-    with urllib.request.urlopen(req, timeout=90) as r:
+    with urllib.request.urlopen(req, timeout=150) as r:
         data = json.loads(r.read())
     text = data["candidates"][0]["content"]["parts"][0]["text"]
     return json.loads(text)
@@ -101,12 +101,14 @@ def analyze(clusters):
                 print(f"[ai] model {model} ok")
                 return {int(x["id"]): x for x in res.get("items", []) if str(x.get("id", "")).isdigit()}
             except urllib.error.HTTPError as e:
-                last = f"{model}: HTTP {e.code} {e.read()[:200]!r}"
+                last = f"{model}: HTTP {e.code} {e.read()[:300]!r}"
+                print("[ai fail]", last)
                 if e.code in (404, 400):
                     break          # моделі нема, пробуємо наступну
                 time.sleep(4)      # 429/5xx: ще раз
             except Exception as e:
-                last = f"{model}: {type(e).__name__} {e}"
+                last = f"{model}: {type(e).__name__} {str(e)[:300]}"
+                print("[ai fail]", last)
                 time.sleep(2)
     raise RuntimeError(f"Gemini недоступний: {last}")
 
