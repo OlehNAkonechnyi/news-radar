@@ -183,10 +183,10 @@ def run():
     if cand:
         try:
             results = ai.analyze(cand)
-        except Exception as e:
+        except Exception as err:
             # Gemini недоступний: все одно шлемо 3 найпідтвердженіші новини з заголовком джерела,
             # щоб порція не пропала. Текст поста тоді треба допрацювати вручну.
-            print("[ai down]", str(e)[:300])
+            print("[ai down]", str(err)[:300])
             results = {}
             for idx, cl in enumerate(cand[:config.MIN_SEND_PER_RUN]):
                 title = cl["items"][0]["title"].strip()
