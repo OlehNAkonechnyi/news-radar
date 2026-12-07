@@ -212,7 +212,7 @@ def _frame(d, pal, *, tag, place, handle, sources, L=90, R=W - 90, center=False)
     d.text((R - d.textlength(handle, font=hf), H - 78), handle, font=hf, fill=pal[2])
     foot = ("Source: " + sources)[:60] if sources else ""
     if _CREDIT:
-        foot = (foot + "   ·   " if foot else "") + f"Photo: {_CREDIT[:28]} / Pexels"
+        foot = (foot + "   ·   " if foot else "") + ("Photo: Pixabay" if _CREDIT == "Pixabay" else f"Photo: {_CREDIT[:28]} / Pexels")
     if foot:
         d.text((L, H - 76), foot, font=font("Regular", 24), fill=pal[3])
 
