@@ -9,6 +9,10 @@ on:
         description: "Одразу зробити один прохід і надіслати новини (тест), далі як звичайно"
         type: boolean
         default: false
+      count:
+        description: "Скільки новин надіслати в тестовому проході (для now)"
+        type: string
+        default: "3"
       check:
         description: "Лише перевірка джерел і картинки (без ШІ й Telegram)"
         type: boolean
@@ -54,11 +58,14 @@ jobs:
           MIN_SCORE: ${{ vars.MIN_SCORE || '7' }}
           CHECK: ${{ inputs.check && '1' || '' }}
           NOW: ${{ inputs.now && '1' || '' }}
+          COUNT: ${{ inputs.count || '3' }}
           LOOP_MIN: ${{ vars.LOOP_MIN || '50' }}
         run: |
           # Перевірка режиму: один прохід.
           if [ -n "$CHECK" ]; then python -m radar.main; exit; fi
-          if [ -n "$NOW" ]; then python -m radar.main || echo "тестовий прохід з помилкою"; fi
+          if [ -n "$NOW" ]; then
+            MAX_SEND_PER_RUN="$COUNT" MIN_SEND_PER_RUN="$COUNT" python -m radar.main || echo "тестовий прохід з помилкою"
+          fi
           # Звичайний режим: прохід о :00 і :30 за Варшавою, лише з 10:00 до 17:30.
           # Поза цими годинами запуск просто чекає, щоб ланцюжок не обривався.
           end=$((SECONDS + LOOP_MIN*60))
