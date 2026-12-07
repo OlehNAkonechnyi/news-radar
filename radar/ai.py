@@ -75,7 +75,7 @@ def _call(model, prompt):
     }).encode()
     req = urllib.request.Request(url, data=body, headers={
         "Content-Type": "application/json", "x-goog-api-key": config.GEMINI_API_KEY})
-    with urllib.request.urlopen(req, timeout=150) as r:
+    with urllib.request.urlopen(req, timeout=60) as r:
         data = json.loads(r.read())
     text = data["candidates"][0]["content"]["parts"][0]["text"]
     return json.loads(text)
@@ -103,13 +103,13 @@ def analyze(clusters):
             except urllib.error.HTTPError as e:
                 last = f"{model}: HTTP {e.code} {e.read()[:300]!r}"
                 print("[ai fail]", last)
-                if e.code in (404, 400):
-                    break          # моделі нема, пробуємо наступну
-                time.sleep(4)      # 429/5xx: ще раз
+                if e.code in (404, 400, 429):
+                    break          # моделі нема або вичерпано ліміт: одразу наступна модель
+                time.sleep(4)      # 5xx (перевантаження): ще раз
             except Exception as e:
                 last = f"{model}: {type(e).__name__} {str(e)[:300]}"
                 print("[ai fail]", last)
-                time.sleep(2)
+                break              # таймаут/обрив: не чекаємо вдруге, пробуємо іншу модель
     raise RuntimeError(f"Gemini недоступний: {last}")
 
 

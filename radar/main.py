@@ -181,7 +181,20 @@ def run():
     print(f"[cluster] candidates: {len(cand)}")
 
     if cand:
-        results = ai.analyze(cand)
+        try:
+            results = ai.analyze(cand)
+        except Exception as e:
+            # Gemini недоступний: все одно шлемо 3 найпідтвердженіші новини з заголовком джерела,
+            # щоб порція не пропала. Текст поста тоді треба допрацювати вручну.
+            print("[ai down]", str(e)[:300])
+            results = {}
+            for idx, cl in enumerate(cand[:config.MIN_SEND_PER_RUN]):
+                title = cl["items"][0]["title"].strip()
+                words = [w for w in cluster.tokens(title) if len(w) > 3][:3]
+                results[idx] = {"importance": config.MIN_SCORE, "category": "raw",
+                                "post_wg": "JUST IN: " + title, "post_human": title + " (ШІ недоступний, перепиши)",
+                                "visual": {"type": "headline"}, "card": {}, "place": "",
+                                "photo_query": " ".join(words)}
         picked = []
         for idx, cl in enumerate(cand):
             r = results.get(idx)
