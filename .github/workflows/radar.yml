@@ -2,7 +2,7 @@ name: News radar
 
 on:
   schedule:
-    - cron: "*/10 * * * *"   # кожні 10 хв (GitHub може запізнюватися на кілька хвилин)
+    - cron: "7 * * * *"   # запасний пуск, якщо ланцюжок обірветься (GitHub часто ігнорує)
   workflow_dispatch:
     inputs:
       check:
@@ -21,7 +21,7 @@ permissions:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
 
@@ -46,19 +46,26 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           MIN_SCORE: ${{ vars.MIN_SCORE || '7' }}
           CHECK: ${{ inputs.check && '1' || '' }}
-          LOOP_MIN: ${{ vars.LOOP_MIN || '60' }}
+          LOOP_MIN: ${{ vars.LOOP_MIN || '50' }}
         run: |
-          # Перевірка режиму: один прохід. Звичайний режим: прохід кожні 10 хв протягом LOOP_MIN хв.
+          # Перевірка режиму: один прохід.
           if [ -n "$CHECK" ]; then python -m radar.main; exit; fi
+          # Звичайний режим: прохід о :00 і :30 за Варшавою, лише з 12:00 до 17:30.
+          # Поза цими годинами запуск просто чекає, щоб ланцюжок не обривався.
           end=$((SECONDS + LOOP_MIN*60))
           while true; do
-            start=$SECONDS
-            python -m radar.main || echo "прохід завершився з помилкою, продовжую"
-            next=$((start + 600))
-            [ $next -ge $((end - 60)) ] && break
-            sleep $((next - SECONDS > 0 ? next - SECONDS : 0))
+            now=$(date +%s)
+            wait=$(( (now/1800 + 1)*1800 + 20 - now ))
+            # якщо до наступного :00/:30 далеко і він уже за межею запуску, віддаємо естафету
+            if [ $((SECONDS + wait)) -gt $end ] && [ $wait -gt 600 ]; then break; fi
+            sleep $wait
+            hm=$((10#$(TZ=Europe/Warsaw date +%H%M)))
+            if [ $hm -ge 1200 ] && [ $hm -lt 1800 ]; then
+              python -m radar.main || echo "прохід завершився з помилкою, продовжую"
+            else
+              echo "поза вікном 12:00–18:00 ($hm), пропускаю"
+            fi
           done
-
       - name: Upload check card
         if: ${{ inputs.check }}
         uses: actions/upload-artifact@v4
