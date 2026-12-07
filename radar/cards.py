@@ -111,8 +111,51 @@ def _clean(s):
     return re.sub(r"^(JUST IN|BREAKING)\s*:\s*", "", s.strip())
 
 
+_PHOTO = None      # (PIL.Image, фотограф) — встановлює render_auto, якщо знайдено фото
+_CREDIT = ""
+
+
+def _p(pal):
+    """З фото-фоном текст завжди світлий, акцент лишається з палітри (але не темний)."""
+    if _PHOTO is None:
+        return pal
+    acc = pal[4] if sum(pal[4]) > 250 else (99, 132, 255)
+    return ((0, 0, 0), (0, 0, 0), (255, 255, 255), (214, 214, 222), acc)
+
+
+def _photo_bg(photo, style):
+    """Фото на весь кадр, затемнене зліва і знизу, щоб текст читався."""
+    w, h = photo.size
+    k = max(W / w, H / h)
+    ph = photo.resize((int(w * k) + 1, int(h * k) + 1), Image.LANCZOS)
+    x = (ph.width - W) // 2
+    y = max(0, (ph.height - H) // 3)
+    ph = ph.crop((x, y, x + W, y + H))
+    from PIL import ImageEnhance
+    ph = ImageEnhance.Contrast(ImageEnhance.Color(ph).enhance(1.1)).enhance(1.08)
+    shade = Image.new("L", (W, H), 0)
+    sd = ImageDraw.Draw(shade)
+    for xx in range(W):  # зліва темно під текстом, праворуч фото майже чисте
+        t = xx / W
+        a = 230 if t < 0.30 else int(230 - (t - 0.30) / 0.70 * (200 if style == 0 else 185))
+        sd.line([(xx, 0), (xx, H)], fill=a)
+    bottom = Image.new("L", (W, H), 0)
+    bd = ImageDraw.Draw(bottom)
+    for yy in range(H):
+        bd.line([(0, yy), (W, yy)], fill=int(max(0, (yy - H * 0.78) / (H * 0.22)) * 210))
+    top = Image.new("L", (W, H), 0)
+    td = ImageDraw.Draw(top)
+    for yy in range(160):
+        td.line([(0, yy), (W, yy)], fill=int((1 - yy / 160) * 120))
+    bottom = ImageChops.lighter(bottom, top)
+    mask = ImageChops.lighter(shade, bottom)
+    return Image.composite(Image.new("RGB", (W, H), (6, 7, 12)), ph, mask)
+
+
 def _bg(pal, style):
-    """Вертикальний градієнт; style 1 додає розмите світіння акцентного кольору в куті."""
+    """Фото (якщо є) або вертикальний градієнт; style 1 додає розмите світіння акцентного кольору в куті."""
+    if _PHOTO is not None:
+        return _photo_bg(_PHOTO, style)
     c1, c2 = pal[0], pal[1]
     img = Image.new("RGB", (W, H), c1)
     d = ImageDraw.Draw(img)
@@ -167,14 +210,17 @@ def _frame(d, pal, *, tag, place, handle, sources, L=90, R=W - 90, center=False)
         d.text((x + tw + 64, 80), place.upper()[:24], font=font("SemiBold", 28), fill=pal[3])
     hf = font("Bold", 30)
     d.text((R - d.textlength(handle, font=hf), H - 78), handle, font=hf, fill=pal[2])
-    if sources:
-        d.text((L, H - 76), ("Source: " + sources)[:70], font=font("Regular", 26), fill=pal[3])
+    foot = ("Source: " + sources)[:60] if sources else ""
+    if _CREDIT:
+        foot = (foot + "   ·   " if foot else "") + f"Photo: {_CREDIT[:28]} / Pexels"
+    if foot:
+        d.text((L, H - 76), foot, font=font("Regular", 24), fill=pal[3])
 
 
 # ── шаблони ────────────────────────────────────────────────────────────────
 
 def quote_card(path, *, quote, speaker, headline, tag, place, handle, sources, seed):
-    pal = (PALETTES["dark"] + PALETTES["light"])[seed % 7]
+    pal = _p((PALETTES["dark"] + PALETTES["light"])[seed % 7])
     img = _bg(pal, seed % 2)
     d = ImageDraw.Draw(img)
     _frame(d, pal, tag=tag, place=place, handle=handle, sources=sources)
@@ -192,7 +238,7 @@ def quote_card(path, *, quote, speaker, headline, tag, place, handle, sources, s
 
 
 def alert_card(path, *, value, label, headline, tag, place, handle, sources, seed):
-    pal = PALETTES["alert"][seed % 2]
+    pal = _p(PALETTES["alert"][seed % 2])
     img = _bg(pal, 0)
     d = ImageDraw.Draw(img)
     # попереджувальні смуги згори
@@ -213,7 +259,7 @@ def alert_card(path, *, value, label, headline, tag, place, handle, sources, see
 
 
 def change_card(path, *, before, after, label, headline, mood, tag, place, handle, sources, seed):
-    pal = (PALETTES["light"] + PALETTES["dark"])[seed % 7]
+    pal = _p((PALETTES["light"] + PALETTES["dark"])[seed % 7])
     img = _bg(pal, seed % 2)
     d = ImageDraw.Draw(img)
     _frame(d, pal, tag=tag, place=place, handle=handle, sources=sources)
@@ -237,7 +283,7 @@ def change_card(path, *, before, after, label, headline, mood, tag, place, handl
 
 
 def geo_card(path, *, countries, headline, tag, place, handle, sources, seed):
-    pal = PALETTES["dark"][seed % 4]
+    pal = _p(PALETTES["dark"][seed % 4])
     img = _bg(pal, 1)
     d = ImageDraw.Draw(img)
     _frame(d, pal, tag=tag, place=place, handle=handle, sources=sources)
@@ -260,7 +306,7 @@ def geo_card(path, *, countries, headline, tag, place, handle, sources, seed):
 
 
 def listing_card(path, *, exchange, ticker, action, headline, tag, place, handle, sources, seed):
-    pal = (PALETTES["light"] + PALETTES["dark"])[seed % 7]
+    pal = _p((PALETTES["light"] + PALETTES["dark"])[seed % 7])
     img = _bg(pal, seed % 2)
     d = ImageDraw.Draw(img)
     _frame(d, pal, tag=tag, place=place, handle=handle, sources=sources)
@@ -281,7 +327,7 @@ def listing_card(path, *, exchange, ticker, action, headline, tag, place, handle
 
 
 def number_card(path, *, value, label, headline, mood, tag, place, handle, sources, seed):
-    pal = (PALETTES["dark"] + PALETTES["light"])[(seed >> 3) % 7]
+    pal = _p((PALETTES["dark"] + PALETTES["light"])[(seed >> 3) % 7])
     img = _bg(pal, seed % 2)
     d = ImageDraw.Draw(img)
     center = seed % 3 == 0
@@ -304,7 +350,7 @@ def number_card(path, *, value, label, headline, mood, tag, place, handle, sourc
 
 
 def headline_card(path, *, headline, tag, place, handle, sources, seed, category=""):
-    pal = (PALETTES["dark"] + PALETTES["light"])[(seed >> 5) % 7]
+    pal = _p((PALETTES["dark"] + PALETTES["light"])[(seed >> 5) % 7])
     img = _bg(pal, 1)
     d = ImageDraw.Draw(img)
     _frame(d, pal, tag=tag, place=place, handle=handle, sources=sources)
@@ -316,8 +362,18 @@ def headline_card(path, *, headline, tag, place, handle, sources, seed, category
 # ── вибір шаблону ──────────────────────────────────────────────────────────
 
 def render_auto(path, r, *, series=None, price_value="", price_label="", change="", mood="neutral",
-                sources="", handle="@Ltes8194", tag="JUST IN"):
-    """r: відповідь ШІ для новини. Повертає назву використаного шаблону."""
+                sources="", handle="@Ltes8194", tag="JUST IN", photo=None):
+    """r: відповідь ШІ для новини; photo: (PIL.Image, фотограф) або None. Повертає назву шаблону."""
+    global _PHOTO, _CREDIT
+    _PHOTO, _CREDIT = (photo[0], photo[1]) if photo else (None, "")
+    try:
+        return _render_auto(path, r, series=series, price_value=price_value, price_label=price_label,
+                            change=change, mood=mood, sources=sources, handle=handle, tag=tag)
+    finally:
+        _PHOTO, _CREDIT = None, ""
+
+
+def _render_auto(path, r, *, series, price_value, price_label, change, mood, sources, handle, tag):
     v = r.get("visual") or {}
     card = r.get("card") or {}
     kind = (v.get("type") or "").lower()
@@ -329,7 +385,7 @@ def render_auto(path, r, *, series=None, price_value="", price_label="", change=
     label = card.get("value_label") or ""
     mood = mood if mood != "neutral" else card.get("mood", "neutral")
 
-    if kind == "price" and series:
+    if kind == "price" and series and _PHOTO is None:
         render_wg(path, subject=card.get("subject") or place or "Markets", value=price_value or value,
                   label=price_label or label, change=change, side_value=card.get("side_value", ""),
                   side_label=card.get("side_label", ""), mood=mood, series=series, headline=headline,
@@ -353,6 +409,10 @@ def render_auto(path, r, *, series=None, price_value="", price_label="", change=
         listing_card(path, exchange=v["exchange"][:20], ticker=v.get("ticker") or "", action=v.get("action"),
                      headline=headline, seed=seed, **common)
         return "listing"
+    if kind == "price" and _PHOTO is not None and (price_value or value):
+        number_card(path, value=price_value or value, label=(price_label or label) + (f"  {change}" if change else ""),
+                    headline=headline, mood=mood, seed=seed, **common)
+        return "price-photo"
     if value and kind in ("number", "price", "alert", "change", ""):
         number_card(path, value=value, label=label, headline=headline, mood=mood, seed=seed, **common)
         return "number"

@@ -48,6 +48,10 @@ For EACH cluster return an object. Rules:
   "number" = one striking number is the point (card.value);
   "headline" = none of the above.
   Example: {{"type": "quote", "quote": "...", "speaker": "..."}}. Use only facts from the cluster text.
+- photo_query: 2-4 English words to find a fitting STOCK PHOTO on Pexels for this story. Describe a generic,
+  photographable scene or object, never a person's name and never a logo/brand: e.g. "bitcoin coin gold",
+  "stock market screen", "federal reserve building", "white house washington", "oil rig sea", "hacker dark room",
+  "gold bars", "trading charts monitor", "container ship port", "parliament building", "city skyline night".
 - place: short tag shown next to "JUST IN" on the card: country or market, e.g. "United States", "Crypto market", "Binance", "Global markets", max 20 chars.
 
 HARD RULES for every text: use only facts present in the cluster text, never invent numbers, names or dates.
@@ -56,7 +60,7 @@ If the cluster text is too vague to write a factual post, give importance <= 4.
 If several clusters describe the SAME story (same event, same statement), keep only the best one and give the others importance 1.
 
 Return JSON: {{"items": [{{"id": <cluster id>, "importance": int, "category": str, "post_wg": str,
-"post_human": str, "headline": str, "subline": str, "stats": [], "takeaway": str, "place": str, "card": {{}}, "visual": {{}}}}]}}
+"post_human": str, "headline": str, "subline": str, "stats": [], "takeaway": str, "place": str, "card": {{}}, "visual": {{}}, "photo_query": str}}]}}
 
 CLUSTERS:
 {clusters}

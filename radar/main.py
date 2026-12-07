@@ -5,7 +5,7 @@ import os
 import sys
 import time
 
-from . import ai, cards, cluster, config, image, market, sources, telegram
+from . import ai, cards, cluster, config, image, market, photos, sources, telegram
 
 STATE = os.path.join("state", "state.json")
 KEEP_SEEN_H = 48      # скільки пам'ятати переглянуті новини
@@ -27,6 +27,7 @@ def save_state(st):
     st["seen"] = {k: v for k, v in st["seen"].items() if now - v < KEEP_SEEN_H * 3600}
     st["pool"] = [p for p in st["pool"] if now - p["ts"] < KEEP_POOL_H * 3600][-1500:]
     st["sent"] = [s for s in st["sent"] if now - s["ts"] < KEEP_SENT_H * 3600]
+    st["photos"] = [p for p in st.get("photos", []) if now - p["ts"] < 7 * 86400]  # фото не повторюємо тиждень
     with open(STATE, "w") as f:
         json.dump(st, f, ensure_ascii=False)
 
@@ -223,7 +224,16 @@ def run():
                             pv, pl = market.fmt_price(price), f"{card.get('subject', '')} price, last 24h"
                         if mood == "neutral":
                             mood = "up" if ch >= 0 else "down"
-                kind = cards.render_auto(png, r, series=series, price_value=pv, price_label=pl,
+                photo = None
+                if (r.get("visual") or {}).get("type") != "price":   # для ціни лишаємо графік
+                    used = [u["id"] for u in st.get("photos", [])]
+                    found = photos.find(r.get("photo_query", ""), avoid=used, seed=cards._seed(title))
+                    if found:
+                        img_, pid, author = found
+                        photo = (img_, author)
+                        st.setdefault("photos", []).append({"id": pid, "ts": time.time()})
+                        print(f"[photo] {pid} '{r.get('photo_query')}' by {author}")
+                kind = cards.render_auto(png, r, photo=photo, series=series, price_value=pv, price_label=pl,
                                          change=change if (pv or card.get("value", "")).startswith("$") else "",
                                          mood=mood, sources=", ".join(src_names[:3]), handle=config.HANDLE,
                                          tag="BREAKING" if imp >= 10 else "JUST IN")
