@@ -162,9 +162,7 @@ def run():
         for cl in clusters:
             if cluster.matches_text(cl, s["title"]) and len(cl["sources"]) >= 2 and cl["trusted"]:
                 s["n"] = len(cl["sources"])
-                msg = "✅ Підтверджено другим джерелом: " + ", ".join(e(x) for x in cl["sources"][:4])
-                if not config.DRY_RUN:
-                    telegram.send_text(msg, reply_to=s.get("msg_id"))
+                # окремих повідомлень «Підтверджено другим джерелом» не шлемо (користувач не хоче)
                 print("[confirm]", s["title"][:80])
                 break
 
