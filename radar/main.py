@@ -5,7 +5,7 @@ import os
 import sys
 import time
 
-from . import ai, cards, cluster, config, image, market, photos, sources, telegram
+from . import ai, calendar, cards, cluster, commands, config, facts, image, market, photos, sources, telegram
 
 STATE = os.path.join("state", "state.json")
 KEEP_SEEN_H = 48      # скільки пам'ятати переглянуті новини
@@ -58,6 +58,9 @@ def caption_for(res, cl):
         check = f"🟡 {n} джерела, але невідомі сайти, перевір"
     else:
         check = "⚠️ поки 1 джерело, перевір перед постом"
+    bad = facts.unsupported(res, cl)
+    if bad:
+        check += "\n❗ Цифр немає в джерелах: " + ", ".join(bad) + " — звір перед постом"
     imp = int(res.get("importance", 0))
     fire = "🚨" if imp >= 9 else "🔴" if imp >= 8 else "🟠"
     wg = ai.clean_text(res.get("post_wg"), 240)
@@ -109,6 +112,32 @@ def run_check():
           "| TELEGRAM_CHAT_ID" + (" ✅" if config.TELEGRAM_CHAT_ID else " (не обов'язково, знайду сам)"))
 
 
+def event_alerts(st):
+    """Ранковий список подій на сьогодні + нагадування за ~40 хв до кожної."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    now = time.time()
+    tz = ZoneInfo("Europe/Warsaw")
+    today = datetime.now(tz).date().isoformat()
+    events = calendar.upcoming(now)
+    alerted = {k: v for k, v in st.get("alerted", {}).items() if now - v < 3 * 86400}
+    todays = [ev for ev in events if datetime.fromtimestamp(ev["ts"], tz).date().isoformat() == today
+              and ev["ts"] > now]
+    if todays and st.get("agenda_day") != today:
+        lines = "\n".join(f"• {calendar.warsaw(ev['ts'])} — {e(ev['title'])}" for ev in todays)
+        telegram.send_text(f"📅 <b>Сьогодні важливі дані</b> (час Варшави):\n{lines}\n\n"
+                           "Нагадаю перед кожною. Перші пости з цифрою зазвичай збирають найбільше переглядів.")
+        st["agenda_day"] = today
+    for ev in events:
+        left = ev["ts"] - now
+        if 0 < left <= config.EVENT_ALERT_MIN * 60 and ev["id"] not in alerted:
+            telegram.send_text(f"⏰ <b>Через {int(left // 60)} хв</b> ({calendar.warsaw(ev['ts'])}): "
+                               f"{e(ev['title'])}\nПідготуй шаблон поста, цифра вийде о {calendar.warsaw(ev['ts'])}.")
+            alerted[ev["id"]] = now
+            print("[event]", ev["title"])
+    st["alerted"] = alerted
+
+
 def run():
     if config.CHECK:
         return run_check()
@@ -127,6 +156,15 @@ def run():
             print("Бот ще не знає, куди писати: напиши своєму боту /start")
             return
         config.TELEGRAM_CHAT_ID = st["chat_id"] = chat
+    if commands.paused() and os.environ.get("FORCE") != "1":
+        print("[pause] на паузі, пропускаю прохід")
+        return
+    st["last_run"] = time.time()
+    if not config.DRY_RUN:
+        try:
+            event_alerts(st)
+        except Exception as ex:
+            print("[calendar]", type(ex).__name__, ex)
     items, errors = sources.collect()
     for err in errors:
         print("[source error]", err)
@@ -181,10 +219,12 @@ def run():
     if cand:
         try:
             results = ai.analyze(cand)
+            st["last_ai"] = ai.LAST_MODEL
         except Exception as err:
             # Gemini недоступний: все одно шлемо 3 найпідтвердженіші новини з заголовком джерела,
             # щоб порція не пропала. Текст поста тоді треба допрацювати вручну.
             print("[ai down]", str(err)[:300])
+            st["last_ai"] = "недоступний (аварійний режим)"
             results = {}
             for idx, cl in enumerate(cand[:config.MIN_SEND_PER_RUN]):
                 title = cl["items"][0]["title"].strip()

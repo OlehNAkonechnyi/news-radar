@@ -45,8 +45,8 @@ def relevant(item):
 
 
 def trusted(src):
-    s = src.lower()
-    return any(t in s for t in config.TRUSTED)
+    s = src.lower().strip()
+    return s in config.OFFICIAL or any(t in s for t in config.TRUSTED)
 
 
 def similar(a, b):

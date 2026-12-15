@@ -1,10 +1,13 @@
 """Gemini: оцінює важливість і пише готові пости + текст для картинки. Один запит на запуск."""
 import json
+import re
 import time
 import urllib.error
 import urllib.request
 
 from . import config
+
+LAST_MODEL = ""
 
 PROMPT = """You are the news desk for the X account {handle}: fast crypto + macro news in English.
 Today is {today} (UTC). Below are fresh news clusters. Each cluster = one story seen in one or more sources.
@@ -82,6 +85,7 @@ def _call(model, prompt):
 
 
 def analyze(clusters):
+    global LAST_MODEL
     blocks = []
     for idx, cl in enumerate(clusters):
         lines = [f"[cluster {idx}] sources: {', '.join(cl['sources'])}"]
@@ -99,6 +103,7 @@ def analyze(clusters):
             try:
                 res = _call(model, prompt)
                 print(f"[ai] model {model} ok")
+                LAST_MODEL = model
                 return {int(x["id"]): x for x in res.get("items", []) if str(x.get("id", "")).isdigit()}
             except urllib.error.HTTPError as e:
                 last = f"{model}: HTTP {e.code} {e.read()[:300]!r}"
@@ -110,7 +115,43 @@ def analyze(clusters):
                 last = f"{model}: {type(e).__name__} {str(e)[:300]}"
                 print("[ai fail]", last)
                 break              # таймаут/обрив: не чекаємо вдруге, пробуємо іншу модель
-    raise RuntimeError(f"Gemini недоступний: {last}")
+    # Запасні ШІ (OpenAI-сумісний формат), якщо додано ключі
+    for name, url, key, model in (
+        ("groq", "https://api.groq.com/openai/v1/chat/completions", config.GROQ_API_KEY, config.GROQ_MODEL),
+        ("openrouter", "https://openrouter.ai/api/v1/chat/completions", config.OPENROUTER_API_KEY,
+         config.OPENROUTER_MODEL),
+    ):
+        if not key:
+            continue
+        try:
+            res = _call_openai(url, key, model, prompt)
+            print(f"[ai] fallback {name}:{model} ok")
+            LAST_MODEL = f"{name}: {model}"
+            return {int(x["id"]): x for x in res.get("items", []) if str(x.get("id", "")).isdigit()}
+        except urllib.error.HTTPError as e:
+            last = f"{name}: HTTP {e.code} {e.read()[:300]!r}"
+            print("[ai fail]", last)
+        except Exception as e:
+            last = f"{name}: {type(e).__name__} {str(e)[:300]}"
+            print("[ai fail]", last)
+    raise RuntimeError(f"ШІ недоступний: {last}")
+
+
+def _call_openai(url, key, model, prompt):
+    body = json.dumps({
+        "model": model,
+        "messages": [{"role": "user", "content": prompt}],
+        "response_format": {"type": "json_object"},
+        "max_tokens": 8000,
+    }).encode()
+    req = urllib.request.Request(url, data=body, headers={
+        "Content-Type": "application/json", "Authorization": f"Bearer {key}",
+        "HTTP-Referer": "https://github.com/news-radar", "X-Title": "news-radar"})
+    with urllib.request.urlopen(req, timeout=90) as r:
+        data = json.loads(r.read())
+    text = data["choices"][0]["message"]["content"].strip()
+    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
+    return json.loads(text[text.find("{"):text.rfind("}") + 1])
 
 
 def clean_text(s, limit):

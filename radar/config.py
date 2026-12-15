@@ -41,7 +41,22 @@ RSS_FEEDS = {
     "Bitcoin Magazine": "https://bitcoinmagazine.com/.rss/full/",
     "CNBC Finance": "https://www.cnbc.com/id/10000664/device/rss/rss.html",
     "MarketWatch": "https://feeds.content.dowjones.io/public/rss/mw_topstories",
+    # офіційні першоджерела
+    "Federal Reserve": "https://www.federalreserve.gov/feeds/press_all.xml",
+    "SEC": "https://www.sec.gov/news/pressreleases.rss",
+    "ECB": "https://www.ecb.europa.eu/rss/press.html",
+    "BLS": "https://www.bls.gov/feed/bls_latest.rss",
 }
+OFFICIAL = ["federal reserve", "sec", "ecb", "bls"]   # назви вище, що є першоджерелами
+
+# Запасні ШІ, коли Gemini перевантажений (ключі необов'язкові, без ключа просто пропускаються)
+GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
+GROQ_MODEL = os.environ.get("GROQ_MODEL", "") or "llama-3.3-70b-versatile"
+OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
+OPENROUTER_MODEL = os.environ.get("OPENROUTER_MODEL", "") or "openrouter/free"
+
+# Нагадування про події (CPI, NFP...) за стільки хвилин
+EVENT_ALERT_MIN = int(os.environ.get("EVENT_ALERT_MIN", "40"))
 
 # Google News RSS: дає Reuters, Bloomberg, AP тощо. "when:2h" = лише останні 2 год.
 GNEWS_QUERIES = [
@@ -65,6 +80,7 @@ KEYWORDS = [
     "silver", "oil", "brent", "dollar", "ecb", "central bank", "bank of japan", "recession",
     "stock", "s&p", "nasdaq", "dow", "blackrock", "microstrategy", "strategy", "saylor",
     "bankrupt", "default", "war", "ceasefire", "china", "iran", "russia", "opec",
+    "consumer price index", "employment situation", "producer price", "monetary policy", "payroll",
 ]
 
 # Відомі незалежні джерела. ✅ ставиться лише якщо серед 2+ джерел є хоча б одне з цього списку.
@@ -75,6 +91,7 @@ TRUSTED = [
     "coindesk", "cointelegraph", "block", "decrypt", "bitcoin magazine", "watcherguru", "cryptoslate",
     "defiant", "dl news", "blockworks", "the big whale", "kitco", "investing.com", "fxstreet",
     "business insider", "cnn", "fox business", "abc news", "nbc news", "cbs news", "al jazeera",
+    "federal reserve",
 ]
 
 # Шаблони сміття: прогнози, "чи варто купувати", поради, промо
