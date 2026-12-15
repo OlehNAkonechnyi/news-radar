@@ -55,6 +55,10 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GROQ_MODEL: ${{ vars.GROQ_MODEL }}
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
           MIN_SCORE: ${{ vars.MIN_SCORE || '7' }}
           CHECK: ${{ inputs.check && '1' || '' }}
           NOW: ${{ inputs.now && '1' || '' }}
@@ -74,7 +78,13 @@ jobs:
             wait=$(( (now/1800 + 1)*1800 + 20 - now ))
             # якщо до наступного :00/:30 далеко і він уже за межею запуску, віддаємо естафету
             if [ $((SECONDS + wait)) -gt $end ] && [ $wait -gt 600 ]; then break; fi
-            sleep $wait
+            # чекаємо до :00/:30, щохвилини перевіряючи команди з Telegram (/now, /pause, /status)
+            target=$(( $(date +%s) + wait ))
+            while [ $(date +%s) -lt $target ]; do
+              left=$(( target - $(date +%s) )); sleep $(( left < 60 ? (left > 0 ? left : 1) : 60 ))
+              rc=0; python -m radar.commands || rc=$?
+              if [ $rc -eq 3 ]; then FORCE=1 python -m radar.main || echo "прохід /now з помилкою"; fi
+            done
             hm=$((10#$(TZ=Europe/Warsaw date +%H%M)))
             if [ $hm -ge 1000 ] && [ $hm -lt 1800 ]; then
               python -m radar.main || echo "прохід завершився з помилкою, продовжую"
